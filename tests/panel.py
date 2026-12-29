@@ -36,7 +36,8 @@ def test():
         admin.close()
         config = dict(Services=[dict(Name='Local',Listen=p,TargetAddress=HOST,TargetPort=upstream.getsockname()[1],
                                      Minecraft=dict(IgnoreSRVRedirect=True))])
-        Path(tmp,'ZBProxy.json').write_text(json.dumps(config))
+        Path(tmp,'Minecraft-Server-Proxy.json').write_text(json.dumps(config))
+        Path(tmp,'ZBProxy.json').write_text('invalid legacy config')
         Path(tmp,'ZBProxy-management.json').write_text(json.dumps(sample_data()))
         key = secrets.token_hex(24)
         proc = subprocess.Popen([BINARY], cwd=tmp,env=dict(os.environ,MSP_ADMIN_PASSWORD=key, MSP_ADMIN_LISTEN=f'{HOST}:{a}'))

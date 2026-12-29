@@ -25,7 +25,9 @@ func preferNew(current, legacy string) string {
 	}
 	return current
 }
-func ConfigPath() string { return preferNew("Minecraft-Server-Proxy.json", "ZBProxy.json") }
+
+// ConfigPath is the only routing configuration used at startup and on reload.
+func ConfigPath() string { return "Minecraft-Server-Proxy.json" }
 
 func dashboard(api http.Handler) http.Handler {
 	root, err := fs.Sub(web, "web")

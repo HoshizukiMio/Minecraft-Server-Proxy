@@ -25,7 +25,29 @@ func TestEmbeddedDashboard(t *testing.T) {
 		}
 	}
 }
-func TestLegacyPreference(t *testing.T) {
+
+func TestConfigPathIgnoresLegacyFile(t *testing.T) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := os.WriteFile("ZBProxy.json", []byte("invalid legacy config"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := ConfigPath(); got != "Minecraft-Server-Proxy.json" {
+		t.Fatalf("unexpected routing config path: %s", got)
+	}
+}
+
+func TestLegacyManagementPreference(t *testing.T) {
 	dir := t.TempDir()
 	old, current := filepath.Join(dir, "old"), filepath.Join(dir, "new")
 	if preferNew(current, old) != current {

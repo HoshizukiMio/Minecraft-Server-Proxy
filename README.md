@@ -47,7 +47,8 @@ bash launch/start-managed.sh
 
 - 直接运行可执行文件时，通过 `MSP_ADMIN_PASSWORD` 启用管理。未设置管理密码时只运行代理，管理端名单、上限和统计均不生效。
 - 监听地址使用 `MSP_ADMIN_LISTEN`，默认 `127.0.0.1:8080`。管理状态路径使用 `MSP_ADMIN_STATE`，默认 `Minecraft-Server-Proxy-management.json`。
-- 游戏路由配置为 `Minecraft-Server-Proxy.json`。兼容旧文件名 `ZBProxy.json`、`ZBProxy-management.json` 和 `ZB_ADMIN_*` 环境变量。新旧配置同时存在时优先读取新名称。
+- 游戏路由只读取 `Minecraft-Server-Proxy.json`。若文件不存在，程序会生成默认配置，忽略 `ZBProxy.json`。如需沿用旧路由，请在启动前将旧配置另存为新文件名。
+- 管理状态和环境变量仍兼容 `ZBProxy-management.json` 和 `ZB_ADMIN_*`，优先使用新名称。
 - 玩家名和 UUID 来自客户端。在线人数按已建立的代理会话统计，不能用于确认账号身份。开启实时统计后，Minecraft 登录会话改用带计数的转发路径，无法同时使用 Linux splice 零拷贝。
 
 ## 开发与测试
