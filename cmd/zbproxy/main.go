@@ -1,3 +1,4 @@
+// Modified for the optional management API and shutdown snapshot.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 	"github.com/layou233/zbproxy/v3/common"
 	"github.com/layou233/zbproxy/v3/common/console"
 	"github.com/layou233/zbproxy/v3/common/console/color"
+	"github.com/layou233/zbproxy/v3/management"
 	"github.com/layou233/zbproxy/v3/version"
 )
 
@@ -29,6 +31,12 @@ func main() {
 	// go version.CheckUpdate()
 
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ctx, stopManagement, err := management.Start(ctx)
+	if err != nil {
+		panic(err)
+	}
+	defer stopManagement()
 	instance, err := zbproxy.NewInstance(ctx, zbproxy.Options{
 		ConfigFilePath: "ZBProxy.json",
 		DisableReload:  false,
@@ -43,14 +51,14 @@ func main() {
 	}
 
 	signalChan := make(chan os.Signal, 1)
-	signal.Notify(signalChan, syscall.SIGHUP, os.Interrupt)
+	signal.Notify(signalChan, syscall.SIGHUP, os.Interrupt, syscall.SIGTERM)
 	for {
 		select {
 		case s := <-signalChan:
 			switch s {
 			case syscall.SIGHUP:
 				instance.Reload()
-			case os.Interrupt:
+			case os.Interrupt, syscall.SIGTERM:
 				cancel()
 				return
 			}

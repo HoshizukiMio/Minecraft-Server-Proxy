@@ -1,8 +1,10 @@
+// Modified to enforce management policy and account for Minecraft traffic.
 package minecraft
 
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -24,6 +26,7 @@ import (
 	"github.com/layou233/zbproxy/v3/common/proxyprotocol"
 	"github.com/layou233/zbproxy/v3/common/set"
 	"github.com/layou233/zbproxy/v3/config"
+	"github.com/layou233/zbproxy/v3/management"
 	"github.com/layou233/zbproxy/v3/version"
 
 	"github.com/phuslu/log"
@@ -257,7 +260,11 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			o.access.RUnlock()
 			return common.Cause("skip status request: ", err)
 		}
-		if o.config.Minecraft.MotdFavicon == "" && o.config.Minecraft.MotdDescription == "" {
+		var overrideMOTD json.RawMessage
+		if m := management.FromContext(ctx); m != nil {
+			overrideMOTD = m.MOTD()
+		}
+		if len(overrideMOTD) == 0 && o.config.Minecraft.MotdFavicon == "" && o.config.Minecraft.MotdDescription == "" {
 			// directly proxy MOTD from server
 			var remoteConn net.Conn
 			remoteConn, err = o.connectServer(ctx, metadata)
@@ -312,6 +319,17 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			return bufio.CopyConn(remoteConn, conn)
 		} else {
 			motd := generateMOTD(metadata.Minecraft.ProtocolVersion, o.config, &o.onlineCount)
+			if len(overrideMOTD) > 0 {
+				var base, patch map[string]json.RawMessage
+				if json.Unmarshal(motd, &base) == nil && json.Unmarshal(overrideMOTD, &patch) == nil {
+					for key, v := range patch {
+						base[key] = v
+					}
+					if merged, e := json.Marshal(base); e == nil {
+						motd = merged
+					}
+				}
+			}
 			buffer := buf.New()
 			buffer.Reset(mcprotocol.MaxVarIntLen)
 			buffer.WriteByte(0) // Client bound : Status Response
@@ -414,6 +432,31 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			return nil
 		}
 
+		manager := management.FromContext(ctx)
+		var session *management.Session
+		var override management.Target
+		if manager != nil {
+			player := management.Player{Name: metadata.Minecraft.PlayerName, IP: metadata.SourceAddress.Addr().String(),
+				Service: metadata.ServiceName, Outbound: o.config.Name}
+			if id := metadata.Minecraft.UUID; id != [16]byte{} {
+				player.UUID = fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+			}
+			var denied error
+			session, override, denied = manager.Reserve(player, conn.Conn)
+			if denied != nil {
+				o.access.RUnlock()
+				defer buffer.Release()
+				msg, _ := (mcprotocol.Message{Text: denied.Error()}).MarshalJSON()
+				buffer.WriteByte(0)
+				mcprotocol.VarInt(len(msg)).WriteToBuffer(buffer)
+				return mcprotocol.Conn{Writer: common.UnwrapWriter(conn)}.WriteVectorizedPacket(buffer, msg)
+			}
+			defer manager.End(session)
+			if override.Port != 0 {
+				metadata.DestinationHostname, metadata.DestinationPort = override.Address, override.Port
+				metadata.Minecraft.RewrittenPort = override.Port
+			}
+		}
 		serverConn, err := o.connectServer(ctx, metadata)
 		if err != nil {
 			o.access.RUnlock()
@@ -428,6 +471,9 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			}
 		} else if hostname == "" {
 			hostname = metadata.Minecraft.CleanOriginDestination()
+		}
+		if override.Port != 0 {
+			hostname = override.Address
 		}
 		if !o.config.Minecraft.IgnoreFMLSuffix && metadata.Minecraft.IsFML() {
 			hostname += "\x00" + metadata.Minecraft.FMLMarkup()
@@ -446,7 +492,7 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 		// write handshake and login packet
 		cache := conn.Cache()
 		vector := net.Buffers{buffer.Bytes(), cache.Bytes()}
-		_, err = vector.WriteTo(serverConn)
+		initial, err := vector.WriteTo(serverConn)
 		buffer.Release()
 		if err != nil {
 			o.access.RUnlock()
@@ -454,11 +500,21 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			return common.Cause("server handshake: ", err)
 		}
 		cache.Advance(cache.Len()) // all written
+		var local net.Conn = conn
+		if session != nil {
+			target := management.Target{Address: metadata.DestinationHostname, Port: metadata.DestinationPort}
+			if !manager.Activate(session, serverConn, target.String(), initial) {
+				o.access.RUnlock()
+				return serverConn.Close()
+			}
+			// All cached login bytes have been forwarded. Count successful writes on both legs.
+			serverConn, local = session.Connections()
+		}
 		o.logger.Info().Str("id", metadata.ConnectionID).Str("outbound", o.config.Name).
 			Str("player", metadata.Minecraft.PlayerName).Msg("Created Minecraft connection")
 		o.access.RUnlock()
 		o.onlineCount.Add(1)
-		err = bufio.CopyConn(serverConn, conn)
+		err = bufio.CopyConn(serverConn, local)
 		o.onlineCount.Add(-1)
 		return err
 

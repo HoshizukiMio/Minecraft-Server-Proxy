@@ -1,3 +1,4 @@
+// Modified to retain the legacy login buffer until injection completes.
 package service
 
 import (
@@ -93,7 +94,7 @@ func (s *Service) listenLoop() {
 				case *minecraft.Outbound:
 					bufConn = bufio.NewCachedConn(netConn)
 					err = minecraft.SniffClientHandshake(bufConn, metadata)
-					bufConn.Release()
+					defer bufConn.Release()
 					if err != nil {
 						s.logger.Warn().Str("id", metadata.ConnectionID).Str("service", s.config.Name).
 							Str("ip", ipString).Err(err).Msg("Error when reading Minecraft handshake")
