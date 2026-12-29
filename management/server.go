@@ -42,6 +42,12 @@ func Start(ctx context.Context) (context.Context, func(), error) {
 		ln.Close()
 		return ctx, nil, err
 	}
+	stopSignaling, err := startSignaling(m, os.Getenv("MSP_BEDROCK_LISTEN"))
+	if err != nil {
+		ln.Close()
+		m.Close()
+		return ctx, nil, err
+	}
 	srv := &http.Server{Handler: dashboard(handler), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -67,6 +73,7 @@ func Start(ctx context.Context) (context.Context, func(), error) {
 	}()
 	return WithManager(ctx, m), func() {
 		close(stop)
+		stopSignaling()
 		srv.Close()
 		<-done
 		if err := m.Close(); err != nil {

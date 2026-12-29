@@ -119,7 +119,7 @@ def test():
                 page.fill('[name=name]','Bedrock')
                 page.fill('[name=subdomain]','pe')
                 page.fill('[name=address]','play.example.net')
-                expect(page.locator('#server-preview')).to_contain_text('UDP 19132')
+                expect(page.locator('#server-preview')).to_contain_text('端口 19132')
                 page.uncheck('[name=enabled]')
                 save()
                 expect(page.locator('.server-entry')).to_have_count(3)

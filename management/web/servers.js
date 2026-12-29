@@ -15,7 +15,7 @@ function serverList() {
       const bedrock = s.edition === "bedrock";
       const host = sub + "." + domain;
       const failed = model.unavailable.includes(host);
-      const edition = bedrock ? "基岩版 · UDP" : "Java 版 · TCP";
+      const edition = bedrock ? "基岩版" : "Java 版 · TCP";
       const active = bedrock && s.enabled ? " · " + (model.bedrock_sessions[host] ?? 0) + " 个 UDP 会话" : "";
       return `<article class="server-entry">
       <div><div class="flex"><h3>${esc(s.name)}</h3>
@@ -34,7 +34,7 @@ function serverList() {
   return card(
     "servers",
     "游戏服务器 · " + servers.filter((s) => s.enabled).length + " / " + servers.length + " 已启用",
-    `<p class="server-info">Java 版按子域名转发，基岩版按 UDP 端口转发。连接基岩服时，请分别填写地址和端口。</p>` +
+    `<p class="server-info">基岩版请分别填写地址和端口。新版客户端还需要在对应域名和端口配置 NetherNet HTTPS 入口。</p>` +
       (rows || empty("servers", "暂无服务器，添加后即可分配连接地址")),
     button("new-server", icon("plus") + "添加服务器", "", "primary compact"),
   );
@@ -79,18 +79,18 @@ async function serverAction(action, sub) {
   const op = s ? "update_server" : "add_server";
   editor(
     s ? "编辑服务器" : "添加服务器",
-    `<label>游戏版本<select name="edition"><option value="java">Java 版 · TCP</option><option value="bedrock" ${isBE ? "selected" : ""}>基岩版 · UDP</option></select></label>` +
+    `<label>游戏版本<select name="edition"><option value="java">Java 版 · TCP</option><option value="bedrock" ${isBE ? "selected" : ""}>基岩版 · NetherNet / RakNet</option></select></label>` +
       field("显示名称", "name", s?.name, 'maxlength="48" placeholder="Hypixel"') +
       field("子域名前缀", "subdomain", sub, 'maxlength="63" placeholder="hypixel" autocapitalize="none"') +
       '<div id="server-preview"></div>' +
       '<div id="udp-port">' +
       field(
-        "玩家连接端口 · UDP",
+        "玩家连接端口",
         "listen_port",
         s?.listen_port ?? suggested,
         'type="number" min="1024" max="65535"',
       ) +
-      "<small>每个基岩服独占一个 UDP 端口。玩家黑白名单、人数上限和专属线路仅适用于 Java 版。</small></div>" +
+      "<small>新版需要 HTTPS 信令，旧版使用独立 UDP 端口。玩家黑白名单、人数上限和专属线路仅适用于 Java 版。</small></div>" +
       (isBE && s.enabled ? "<small>修改子域名、版本、端口或上游会断开当前 UDP 会话。</small>" : "") +
       field(
         "目标域名或 IP",
@@ -145,7 +145,7 @@ async function serverAction(action, sub) {
       (input.value.trim().toLowerCase() || "…") +
       "." +
       domain +
-      (bedrock ? " · UDP " + listen.value : "");
+      (bedrock ? " · 端口 " + listen.value : "");
   }
   edition.onchange = () => {
     const bedrock = edition.value === "bedrock";

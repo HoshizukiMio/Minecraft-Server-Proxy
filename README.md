@@ -46,7 +46,7 @@ bash launch/start-managed.sh
 
 ## 配置
 
-基岩版需要启用管理和 `ManagedDomain`。在「服务器管理」中选择「基岩版 · UDP」，填写上游地址和端口，再为玩家分配独立的 UDP 端口，默认从 19132 开始。玩家认证和访问控制由基岩版上游处理。详见[基岩版配置](MANAGEMENT.zh-CN.md#基岩版)。
+基岩版需要启用管理和 `ManagedDomain`。在「服务器管理」中选择基岩版，填写上游地址和端口，再分配玩家端口。新版客户端还需为游戏域名配置 [NetherNet HTTPS 信令](MANAGEMENT.zh-CN.md#nethernet)，用于服务器列表和加入协商。WebRTC 数据由双方直接协商，旧版 RakNet 使用 UDP 转发。详见[基岩版配置](MANAGEMENT.zh-CN.md#基岩版)。
 
 - 直接运行可执行文件时，通过 `MSP_ADMIN_PASSWORD` 启用管理。未设置管理密码时只运行代理，管理端名单、上限和统计均不生效。
 - 监听地址使用 `MSP_ADMIN_LISTEN`，默认 `127.0.0.1:8080`。管理状态路径使用 `MSP_ADMIN_STATE`，默认 `Minecraft-Server-Proxy-management.json`。

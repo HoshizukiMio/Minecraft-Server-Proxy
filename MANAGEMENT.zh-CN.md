@@ -1,4 +1,4 @@
-# Minecraft-Server-Proxy 3.4.0 使用说明
+# Minecraft-Server-Proxy 3.4.1 使用说明
 
 本项目是 [layou233/ZBProxy](https://github.com/layou233/ZBProxy/tree/5570a6aec577aefebe7704e1919732428111e5e7) 的独立 fork，基于 dev-next 提交 5570a6a。保留上游 Apache-2.0 许可证。管理功能用 Go 独立实现，接口设计参考 [Minecraft-Speed-Proxy WebAPI](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。中文管理后台和 API 随 Go 程序一起启动。
 
@@ -67,7 +67,7 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 ### 基岩版
 
-1. 启用上述管理服务和 `ManagedDomain` 后，打开「服务器管理 → 添加服务器」，选择「基岩版 · UDP」。已有未指定版本的服务器仍然使用 Java 版。
+1. 启用上述管理服务和 `ManagedDomain` 后，打开「服务器管理 → 添加服务器」，选择基岩版。新版还需按下方说明配置 NetherNet。已有未指定版本的服务器仍然使用 Java 版。
 2. 填写名称和子域名前缀，例如 `pe`。目标域名或 IP 填基岩版服务器的实际地址，目标端口通常为 19132。原生基岩服或已启用基岩版入口的跨平台服均可。此功能不会将基岩版协议转换为 Java 版协议。
 3. 玩家连接端口可选 1024 至 65535。确保该端口在主机防火墙和云安全组允许 UDP，容器部署时也需映射 UDP。面板从 19132 开始推荐未分配端口。启用后，玩家在游戏内分别填写地址 `pe.mc.example.org` 和端口 `19132`。
 4. 再添加一个基岩服时可使用 `pe2.mc.example.org` 和端口 `19133`。同一 IP 上的基岩服按端口区分，域名只用于解析 IP。任何解析到同一 IP 的域名都可以访问该 UDP 端口。每条记录独占一个端口，停用后释放监听，删除后解除分配。
@@ -76,7 +76,21 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 基岩版不解析登录身份。请在基岩服端设置认证、名单和人数限制。面板的玩家名、UUID、踢人、玩家专属线路、玩家黑白名单、人数上限、在线趋势、MOTD 覆盖和 SRV 选项适用于 Java 版。基岩版会话数从 RakNet 第二阶段握手响应开始统计，客户端停止发送数据后约 90 秒回收，可能与实际在线人数不同。发现查询和未完成握手的映射空闲 6 秒后回收。每个端口最多保留 512 个映射，进程总计最多 1024 个。每个端口每秒最多处理 100 个发现和初始握手请求。
 
-基岩版流量按完整域名累计，包含成功转发的 UDP 负载和发现查询，不含 IP 与 UDP 头。删除或更名后历史流量仍保留在原域名下。两版合计用于概览和总流量显示。
+基岩版 RakNet 流量按完整域名累计，包含成功转发的 UDP 负载和发现查询，不含 IP 与 UDP 头。删除或更名后历史流量仍保留在原域名下。两版合计用于概览和总流量显示。
+
+### NetherNet
+
+新版基岩客户端通过 [Mojang NetherNet 信令接口](https://mojang.github.io/bedrock-protocol-docs/guides/nether-net-onboarding-guide/) 查询服务器和协商加入。设置可选环境变量 `MSP_BEDROCK_LISTEN=127.0.0.1:18089` 后重启代理。该监听器只接受回环地址，与管理后台分开。上游必须在配置的目标端口提供有效的 HTTPS 信令服务。
+
+在 Caddy 中为每个基岩服设置游戏域名和 TCP 端口，保留原始 Host。以下示例适用于默认端口 19132。使用其他端口时仅配置对应的 HTTPS 端口。请同时开放相应 TCP 端口，保留 UDP 端口供旧版客户端使用。
+
+```caddyfile
+pe.mc.example.org, https://pe.mc.example.org:19132 {
+    reverse_proxy 127.0.0.1:18089
+}
+```
+
+用 `curl https://pe.mc.example.org:19132/v1/join` 检查是否返回版本和人数。服务仅代理已启用基岩服的 GET 查询和 POST 加入请求。修改域名或玩家端口后需同步更新 HTTPS 入口。游戏数据由客户端和上游通过 WebRTC 协商，当前不经过 RakNet 转发器，也不计入 UDP 会话和流量统计。
 
 ## HTTP API
 
