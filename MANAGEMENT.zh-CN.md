@@ -1,4 +1,4 @@
-# Minecraft-Server-Proxy 3.2.0 使用说明
+# Minecraft-Server-Proxy 3.3.0 使用说明
 
 本项目是 [layou233/ZBProxy](https://github.com/layou233/ZBProxy/tree/5570a6aec577aefebe7704e1919732428111e5e7) 的独立 fork，基于 dev-next 提交 5570a6a。保留上游 Apache-2.0 许可证。管理功能用 Go 独立实现，接口设计参考 [Minecraft-Speed-Proxy WebAPI](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。中文管理后台和 API 随 Go 程序一起启动。
 
@@ -7,7 +7,7 @@
 1. 解压至独立、可写的目录。程序只读取 `Minecraft-Server-Proxy.json` 作为路由配置。不要和另一个实例共用数据文件或监听端口。
 2. Windows x64 双击 `start-managed.cmd`。Linux x86-64 解压 tar.gz 后进入目录，运行 `./start-managed.sh`。根据提示为本次启动设置一个至少 16 个字符的强密码，输入时不回显。每次用脚本启动时重新指定密码。
 3. 打开 [网页控制台](http://127.0.0.1:8080/) 并输入启动时设置的密码，API 使用同一地址的 /api/ 路径。若缺少 `Minecraft-Server-Proxy.json`，程序会生成默认 Hypixel 路由并在所有网卡监听游戏端口 25565。首次启用管理时，白名单关闭、全局人数不限。如需限制访问，请先在防火墙限制游戏端口，添加玩家并启用白名单后再开放。
-4. 在网页中查看会话、流量、名单、代理设置及事件日志，也可用下方 API 示例。结束运行时按 Ctrl+C。更改转发目标等常规路由请编辑 `Minecraft-Server-Proxy.json`。
+4. 在网页中查看会话、流量、名单、代理设置及事件日志，也可用下方 API 示例。结束运行时按 Ctrl+C。要通过面板配置游戏服务器，请按下方说明启用子域名转发。
 
 ### PowerShell 示例
 
@@ -44,6 +44,27 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 启动脚本会询问密码，服务部署请直接运行程序。管理接口使用本机 HTTP，未配置跨域访问和 TLS。需要远程管理时，可在管理电脑使用 `ssh -N -L 18080:127.0.0.1:8080 user@server`，访问本机 18080 端口。不要将管理端口直接暴露到公网。若使用容器，请注意回环地址属于容器自身。
 
+## 服务器管理
+
+如果部署已启用托管域名，打开「服务器管理 → 添加服务器」。填写显示名称、子域名前缀、目标域名或 IP 和目标端口。以 `mc.example.org` 为例，前缀填 `hypixel`，目标填 `mc.hypixel.net` 和 `25565`，保存后玩家可以连接 `hypixel.mc.example.org`。有 SRV 记录的目标可勾选优先使用 SRV，系统直连时优先尝试解析出的端点，失败时回退到填写的端口。
+
+自建部署需要先设置通配 DNS 记录 `*.mc.example.org` 直连代理主机并开放 TCP 25565。启用管理密码，在基础配置中把游戏流量交给设置了 `ManagedDomain` 的 Minecraft 出站。以下示例使用单一入口，已有其他规则时请保留其访问控制和顺序。
+
+```json
+{
+  "Services": [{"Name":"minecraft","Listen":25565}],
+  "Router": {
+    "Rules":[{"Type":"always","Sniff":["minecraft"],"Outbound":"managed"}],
+    "DefaultOutbound":"RESET"
+  },
+  "Outbounds":[{"Name":"managed","Minecraft":{"ManagedDomain":"mc.example.org"}}]
+}
+```
+
+- 一个实例使用一个小写托管域名。列表保存在 `MSP_ADMIN_STATE` 指定的管理状态文件中，按完整域名区分。静态规则不会自动导入。迁移前备份基础配置与管理状态，切换后在面板中添加原服务器。
+- 子域名只支持一级前缀，保留 `admin`。不要将目标设为代理自身。启用表示允许转发，不代表上游在线。未知、已停用或已删除的地址均拒绝新连接。关闭管理时，托管出站也会拒绝连接。
+- 面板保存后，新连接和服务器列表查询立即使用新设置，现有会话不会断开。玩家专属线路只在匹配到已启用的入口后覆盖登录目标。全局 MOTD 和访问策略继续生效。
+
 ## HTTP API
 
 路径一律以 /api/ 开头。POST 使用 JSON，请求体最多 8192 字节，set_motd 最多 65536 字节。响应具有 status（同 HTTP 状态码）和 message。成功为 200，参数错误 400，认证失败 401，未找到 404，方法错误 405，限流 429，持久化失败 500。所有时间戳使用 Unix 秒。
@@ -63,6 +84,10 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 | GET | get_blacklist | black_list |
 | POST | add_blacklist_user、remove_blacklist_user | `{"username":"Alice"}` |
 | GET | get_user_proxies | user_proxies 内含 username、proxy_target_addr、proxy_target_port。多路由没有唯一默认目标，default_proxy 为空 |
+| GET | get_servers | 返回 domain 和按域名排序的 servers。domain 为空时尚未配置托管出站 |
+| POST | add_server | `{"server":{"name":"Hypixel","subdomain":"hypixel","address":"mc.hypixel.net","port":25565,"enabled":true,"srv":true}}` |
+| POST | update_server | 传入 original（原子域名前缀）和完整 server 对象。可改名或通过 enabled 启停 |
+| POST | remove_server | `{"original":"hypixel"}`。三种写操作均可附带 domain，更新和删除还可传入 previous（修改前的服务器对象）。子域名重复或配置冲突时返回 409 |
 | POST | set_user_proxy | `{"username":"Alice","proxy_address":"mc.example.org","proxy_port":25565}`，覆盖该玩家登录时的目标及握手地址。仅授予可信管理员此权限 |
 | POST | remove_user_proxy | `{"username":"Alice"}`，恢复 ZBProxy 原路由 |
 | GET | get_traffic | players 为按小写玩家名索引的累计流量，total 是全局累计值，均含 upload_bytes、download_bytes |

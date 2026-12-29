@@ -89,12 +89,14 @@ type event struct {
 	Message string `json:"message"`
 }
 type state struct {
+	Servers map[string]Server  `json:"servers,omitempty"`
 	Version int                `json:"version"`
 	Policy  policy             `json:"policy"`
 	Totals  map[string]Traffic `json:"traffic"`
 	History []sample           `json:"history"`
 }
 type Manager struct {
+	domain   string
 	mu       sync.Mutex
 	path     string
 	state    state

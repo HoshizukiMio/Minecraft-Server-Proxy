@@ -1,6 +1,7 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 const paths = {
+  servers: "M3 3h18v7H3z M3 14h18v7H3z M7 6.5h1m-1 11h1",
   lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2",
   eye: "M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   hide: "M3 3l18 18M3 9l-1 3q5 8 13 6M8 6q8-3 14 6l-2 3",
@@ -35,6 +36,7 @@ const esc = (s) =>
   );
 const labels = {
   overview: "运行概览",
+  servers: "服务器管理",
   players: "玩家管理",
   traffic: "流量统计",
   access: "访问控制",
@@ -133,7 +135,8 @@ async function api(op, data) {
       throw Error(
         {
           400: "参数有误，请检查输入",
-          404: "未找到会话，玩家可能已离线",
+          404: op.endsWith("_server") ? "服务器已变更，请刷新列表" : "未找到会话，玩家可能已离线",
+          409: "子域名已被使用或配置已变更，请刷新列表",
           429: "登录过于频繁，请稍后再试",
           500: "保存失败，请检查数据文件权限",
         }[r.status] || "请求失败 · " + r.status,
@@ -207,6 +210,7 @@ async function load() {
   try {
     const ops = {
       overview: ["online_users", "start_time", "traffic", "history"],
+      servers: ["servers"],
       players: ["online_users", "start_time", "user_proxies"],
       traffic: ["traffic"],
       settings: ["online_users", "motd", "user_proxies"],
@@ -361,6 +365,9 @@ function routes() {
 function render() {
   let html;
   switch (page) {
+    case "servers":
+      html = serverList();
+      break;
     case "overview":
       html = overview();
       break;

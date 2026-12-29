@@ -153,6 +153,7 @@ $("#content").onclick = (e) => {
   const b = e.target.closest("button[data-action]");
   if (!b) return;
   const { action: k, value: v } = b.dataset;
+  if (page === "servers") return serverAction(k, v);
   const user = () => field("玩家名", "username", v, 'maxlength="16"');
   if (k === "period") {
     period = Number(v);

@@ -52,9 +52,9 @@ def handshake(host, port, intent=2):
     return packet(b"\x00\xfc\x05" + packet(host.encode()) + struct.pack(">HB", port, intent))
 
 
-def login(port, name="Alice"):
+def login(port, name="Alice", host="test.invalid"):
     s = socket.create_connection((HOST, port), timeout=4)
-    s.sendall(handshake("test.invalid", port) + packet(b"\x00" + packet(name.encode()) + bytes(range(16))))
+    s.sendall(handshake(host, port) + packet(b"\x00" + packet(name.encode()) + bytes(range(16))))
     return s
 
 
@@ -181,6 +181,63 @@ def run():
             proc.terminate()
             proc.wait(timeout=6)
         print("PASS router")
+
+        cfg["Outbounds"] = [dict(Name="out", Minecraft=dict(ManagedDomain="mc.example.org"))]
+        Path(tmp, "Minecraft-Server-Proxy.json").write_text(json.dumps(cfg))
+        server = dict(name="Test", subdomain="test", address=HOST, port=target_port, enabled=True, srv=False)
+        host = "test.mc.example.org"
+
+        def rejected(domain):
+            with socket.create_connection((HOST, proxy_port), timeout=3) as client:
+                try:
+                    client.sendall(handshake(domain, proxy_port, 1) + b"\x01\x00")
+                    assert client.recv(1) == b""
+                except (ConnectionResetError, ConnectionAbortedError):
+                    pass
+
+        proc = start()
+        try:
+            api("add_server", dict(server=server), 401)
+            token = api("login", {"password": PASSWORD})["token"]
+            rejected(host)
+            api("add_server", dict(server=server))
+            api("add_server", dict(server=server), 409)
+            rejected("test.mc.example.org.evil")
+            with socket.create_connection((HOST, proxy_port), timeout=4) as client:
+                client.sendall(handshake(host.upper()+".", proxy_port, 1) + b"\x01\x00")
+                with upstream.accept()[0] as remote:
+                    remote.settimeout(4)
+                    first = handshake(HOST, target_port, 1) + b"\x01\x00"
+                    assert exact(remote, len(first)) == first
+            with listener() as other:
+                port = other.getsockname()[1]
+                api("update_server", dict(original="test", server=dict(server, port=port)))
+                with login(proxy_port, host=host) as local, other.accept()[0] as remote:
+                    remote.settimeout(4)
+                    first = handshake(HOST, port) + packet(b"\x00\x05Alice" + bytes(range(16)))
+                    assert exact(remote, len(first)) == first
+                    api("update_server", dict(original="test", server=dict(server, enabled=False)))
+                    rejected(host)
+                    local.sendall(b"still online")
+                    assert exact(remote, 12) == b"still online"
+            api("update_server", dict(original="test", server=dict(server, subdomain="new")))
+            rejected(host)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=6)
+        proc = start()
+        try:
+            token = api("login", {"password": PASSWORD})["token"]
+            assert api("get_servers")["servers"] == [dict(server, subdomain="new")]
+            with login(proxy_port, host="new.mc.example.org") as local, upstream.accept()[0] as remote:
+                remote.settimeout(4)
+                assert remote.recv(1)
+            api("remove_server", dict(original="new"))
+            rejected("new.mc.example.org")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=6)
+        print("PASS managed servers")
 
 
 if __name__ == "__main__":

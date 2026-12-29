@@ -116,6 +116,7 @@ func (a *API) authorized(r *http.Request, logout bool) bool {
 }
 
 var methods = map[string]string{
+	"get_servers": "GET", "add_server": "POST", "update_server": "POST", "remove_server": "POST",
 	"get_motd": "GET", "set_motd": "POST",
 	"login": "POST", "logout": "GET", "get_online_users": "GET", "get_traffic": "GET", "get_start_time": "GET",
 	"get_whitelist": "GET", "get_blacklist": "GET", "get_user_proxies": "GET", "get_logs": "GET",
@@ -149,6 +150,13 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	m := a.manager
 	switch op {
+	case "add_server", "update_server", "remove_server":
+		var in serverChange
+		if !decode(w, r, &in) {
+			return
+		}
+		status, message := m.changeServer(op, in)
+		reply(w, status, message, nil)
 	case "logout":
 		reply(w, 200, "OK", nil)
 	case "get_online_number_list":
@@ -228,6 +236,8 @@ func (m *Manager) query(op string) object {
 	defer m.mu.Unlock()
 	p := m.state.Policy
 	switch op {
+	case "get_servers":
+		return m.serversLocked()
 	case "get_online_users":
 		return object{"online_users": m.onlineLocked(), "max_users": p.Max}
 	case "get_whitelist":

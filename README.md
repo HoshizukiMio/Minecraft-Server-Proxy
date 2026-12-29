@@ -6,13 +6,14 @@ Minecraft Java 版 TCP 代理，内置中文网页控制台和 HTTP API。基于
 
 ![控制台深色主题截图，使用本地模拟数据](docs/overview.png)
 
-截图来自本地模拟环境。[登录页面](docs/signin.png) · [白霜主题](docs/light.png) · [手机布局](docs/mobile.png)
+截图来自本地模拟环境。[服务器管理](docs/servers.png) · [登录页面](docs/signin.png) · [白霜主题](docs/light.png) · [手机布局](docs/mobile.png)
 
 ## 控制台
 
 | 页面 | 可用功能 |
 |---|---|
 | 运行概览 | 查看在线会话、运行时长、上下行流量和近 1 小时、24 小时或 7 天的在线趋势 |
+| [服务器管理](MANAGEMENT.zh-CN.md#服务器管理) | 添加、编辑、启停、删除子域名转发，复制玩家连接地址，按服务器选择 SRV |
 | 玩家管理 | 搜索会话、查看客户端 UUID 和来源地址、断开连接、分配玩家专属线路 |
 | 流量统计 | 查询累计上下行字节，按上传、下载或总流量排序 |
 | 访问控制 | 增删黑白名单，切换白名单验证 |
@@ -47,7 +48,7 @@ bash launch/start-managed.sh
 
 - 直接运行可执行文件时，通过 `MSP_ADMIN_PASSWORD` 启用管理。未设置管理密码时只运行代理，管理端名单、上限和统计均不生效。
 - 监听地址使用 `MSP_ADMIN_LISTEN`，默认 `127.0.0.1:8080`。管理状态路径使用 `MSP_ADMIN_STATE`，默认 `Minecraft-Server-Proxy-management.json`。
-- 游戏路由只读取 `Minecraft-Server-Proxy.json`，文件不存在时生成默认配置。请在 `Router` 中配置协议识别和分流，在 `Outbounds[].Minecraft` 中设置 Minecraft 转发。
+- 基础路由读取 `Minecraft-Server-Proxy.json`。设置 `Outbounds[].Minecraft.ManagedDomain` 并将游戏入口指向该出站后，可在后台管理子域名转发。服务器列表保存在管理状态文件中，改动对新连接即时生效。静态出站保持原有行为。
 - 不会自动读取或迁移旧文件和旧环境变量。首次启用管理且状态文件不存在时，名单和统计从空开始，白名单默认关闭。升级后请先核对访问控制再开放游戏端口。
 - 玩家名和 UUID 来自客户端。在线人数按已建立的代理会话统计，不能用于确认账号身份。开启实时统计后，Minecraft 登录会话改用带计数的转发路径，无法同时使用 Linux splice 零拷贝。
 

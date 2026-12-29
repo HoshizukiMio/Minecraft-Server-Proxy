@@ -38,10 +38,13 @@ def test():
                       Router=dict(Rules=[dict(Type='always', Sniff=['minecraft'], Outbound='out')],
                                   DefaultOutbound='RESET'),
                       Outbounds=[dict(Name='out', TargetAddress=HOST, TargetPort=upstream.getsockname()[1],
-                                      Minecraft=dict(IgnoreSRVRedirect=True))])
+                                      Minecraft=dict(ManagedDomain='mc.example.org'))])
         Path(tmp,'Minecraft-Server-Proxy.json').write_text(json.dumps(config))
         Path(tmp,'ZBProxy.json').write_text('invalid legacy config')
-        Path(tmp,'Minecraft-Server-Proxy-management.json').write_text(json.dumps(sample_data()))
+        data = sample_data()
+        data['servers'] = {'test.mc.example.org': dict(name='Local',subdomain='test',address=HOST,
+                                                      port=upstream.getsockname()[1],enabled=True)}
+        Path(tmp,'Minecraft-Server-Proxy-management.json').write_text(json.dumps(data))
         key = secrets.token_hex(24)
         proc = subprocess.Popen([BINARY], cwd=tmp,env=dict(os.environ,MSP_ADMIN_PASSWORD=key,
                                 MSP_ADMIN_LISTEN=f'{HOST}:{a}', MSP_ADMIN_STATE=''))
@@ -78,7 +81,7 @@ def test():
                 click('#signin .primary')
                 expect(page.locator('#error')).not_to_be_empty()
                 for name in ['Mochi','Aster','Kiri','Cobalt']:
-                    s = login(p,name)
+                    s = login(p,name,'test.mc.example.org')
                     r = upstream.accept()[0]
                     r.settimeout(3)
                     assert r.recv(512)
@@ -94,10 +97,39 @@ def test():
                 shot('dark')
                 page.set_viewport_size(dict(width=390,height=844))
                 shot('mobile')
-                for name in ['traffic','access','settings','logs','players','overview']:
+                for name in ['traffic','access','settings','logs','players','overview','servers']:
                     visit(name)
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name
+                action('new-server')
+                page.fill('[name=name]','Hypixel')
+                page.fill('[name=subdomain]','test')
+                page.fill('[name=address]','mc.hypixel.net')
+                click('#submit')
+                expect(page.locator('#invalid')).not_to_be_empty()
+                page.fill('[name=subdomain]','hypixel')
+                expect(page.locator('#server-preview')).to_contain_text('hypixel.mc.example.org')
+                page.check('[name=srv]')
+                save()
+                expect(page.locator('.server-entry')).to_have_count(2)
+                page.wait_for_timeout(2900)
+                shot('servers-mobile')
                 page.set_viewport_size(dict(width=1440,height=960))
+                shot('servers')
+                action('edit-server')
+                page.fill('[name=port]','25566')
+                save()
+                expect(page.locator('.server-entry').first).to_contain_text('25566')
+                action('toggle-server')
+                save()
+                expect(page.locator('.server-entry .tag').first).to_have_text('已停用')
+                page.reload()
+                expect(page.locator('.server-entry .tag').first).to_have_text('已停用')
+                action('toggle-server')
+                save()
+                expect(page.locator('.server-entry .tag').first).to_have_text('已启用')
+                action('delete-server')
+                save()
+                expect(page.locator('.server-entry')).to_have_count(1)
                 visit('players')
                 action('detail')
                 click('#submit')

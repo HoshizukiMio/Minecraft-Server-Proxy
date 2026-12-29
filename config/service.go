@@ -43,6 +43,7 @@ type access struct {
 }
 
 type MinecraftService struct {
+	ManagedDomain         string `json:",omitempty"`
 	EnableHostnameRewrite bool   `json:",omitempty"`
 	RewrittenHostname     string `json:",omitempty"`
 

@@ -8,6 +8,7 @@ import (
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/management"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/protocol"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/route"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/service"
@@ -86,6 +87,10 @@ func (i *Instance) Router() *route.Router {
 func (i *Instance) Start() error {
 	var err error
 	startTime := time.Now()
+	domain, err := managedDomain(i.config)
+	if err != nil {
+		return err
+	}
 
 	// initialize outbounds
 	outboundMap := make(map[string]adapter.Outbound, len(i.config.Outbounds))
@@ -118,6 +123,9 @@ func (i *Instance) Start() error {
 		}
 	}
 
+	if m := management.FromContext(i.ctx); m != nil {
+		m.SetServerDomain(domain)
+	}
 	// initialize services
 	i.serviceMap = make(map[string]adapter.Service, len(i.config.Services))
 	for _, serviceConfig := range i.config.Services {
@@ -138,16 +146,35 @@ func (i *Instance) Reload() bool {
 	return i.config.Reload()
 }
 
+func managedDomain(root *config.Root) (string, error) {
+	var domain string
+	for _, out := range root.Outbounds {
+		if mc := out.Minecraft; mc != nil && mc.ManagedDomain != "" {
+			if !management.ValidServerDomain(mc.ManagedDomain) || (domain != "" && domain != mc.ManagedDomain) {
+				return "", errors.New("ManagedDomain must be a single lowercase DNS domain shared by managed outbounds")
+			}
+			domain = mc.ManagedDomain
+		}
+	}
+	return domain, nil
+}
+
 func (i *Instance) UpdateConfig() {
+	domain, err := managedDomain(i.config)
+	if err != nil {
+		i.logger.Error().Err(err).Msg("Invalid server domain")
+		return
+	}
 	// update outbounds
 	newOutboundMap := make(map[string]adapter.Outbound, len(i.config.Outbounds))
 	for _, outboundConfig := range i.config.Outbounds {
+		options := adapter.OutboundReloadOptions{
+			Router: i.router,
+			Config: outboundConfig,
+			Lists:  i.config.Lists,
+		}
 		if oldOutbound, ok := i.outboundMap[outboundConfig.Name]; ok {
-			err := oldOutbound.Reload(adapter.OutboundReloadOptions{
-				Router: i.router,
-				Config: outboundConfig,
-				Lists:  i.config.Lists,
-			})
+			err := oldOutbound.Reload(options)
 			if err != nil {
 				i.logger.Error().Str("outbound", outboundConfig.Name).Err(err).Msg("Error when updating outbounds")
 				return
@@ -155,6 +182,9 @@ func (i *Instance) UpdateConfig() {
 			newOutboundMap[outboundConfig.Name] = oldOutbound
 		} else {
 			newOutbound, err := protocol.NewOutbound(i.logger, outboundConfig)
+			if err == nil {
+				err = newOutbound.PostInitialize(i.router, &options)
+			}
 			if err != nil {
 				i.logger.Error().Str("outbound", outboundConfig.Name).Err(err).Msg("Error when initializing outbounds")
 				return
@@ -164,7 +194,7 @@ func (i *Instance) UpdateConfig() {
 	}
 
 	// update router
-	err := i.router.UpdateConfig(route.RouterOptions{
+	err = i.router.UpdateConfig(route.RouterOptions{
 		Config:          &i.config.Router,
 		OutboundMap:     newOutboundMap,
 		ListMap:         i.config.Lists,
@@ -176,6 +206,9 @@ func (i *Instance) UpdateConfig() {
 		return
 	}
 
+	if m := management.FromContext(i.ctx); m != nil {
+		m.SetServerDomain(domain)
+	}
 	// update services
 	newServiceMap := make(map[string]adapter.Service, len(i.config.Services))
 	for _, serviceConfig := range i.config.Services {

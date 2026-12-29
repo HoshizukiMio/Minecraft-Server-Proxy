@@ -199,7 +199,7 @@ func (o *Outbound) connectServer(ctx context.Context, metadata *adapter.Metadata
 		metadata.DestinationPort = o.config.TargetPort
 	}
 	destinationAddress := net.JoinHostPort(metadata.DestinationHostname, strconv.FormatUint(uint64(metadata.DestinationPort), 10))
-	if !o.config.Minecraft.IgnoreSRVRedirect {
+	if o.config.Minecraft.ManagedDomain == "" && !o.config.Minecraft.IgnoreSRVRedirect {
 		metadata.SRV = minecraftSRV
 	}
 	conn, err := adapter.DialContextWithMetadata(o.dialer, ctx, "tcp", destinationAddress, metadata)
@@ -249,6 +249,19 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			return err
 		}
 	}
+	// Resolve once per inbound handshake. Existing sessions keep their connection.
+	if domain := o.config.Minecraft.ManagedDomain; domain != "" {
+		server, ok := management.FromContext(ctx).ResolveServer(domain, metadata.Minecraft.CleanOriginDestination())
+		if !ok {
+			o.access.RUnlock()
+			return access.ErrRejected
+		}
+		metadata.DestinationHostname, metadata.DestinationPort = server.Address, server.Port
+		metadata.Minecraft.RewrittenDestination, metadata.Minecraft.RewrittenPort = server.Address, server.Port
+		if server.SRV && net.ParseIP(server.Address) == nil {
+			metadata.SRV = minecraftSRV
+		}
+	}
 	if metadata.Minecraft.SniffPosition >= 0 {
 		conn.Rewind(metadata.Minecraft.SniffPosition)
 	}
@@ -283,7 +296,7 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			buffer.Reset(mcprotocol.MaxVarIntLen)
 
 			hostname := metadata.Minecraft.RewrittenDestination
-			if o.config.Minecraft.EnableHostnameRewrite {
+			if o.config.Minecraft.ManagedDomain == "" && o.config.Minecraft.EnableHostnameRewrite {
 				hostname = o.config.Minecraft.RewrittenHostname
 				if hostname == "" {
 					hostname = o.config.TargetAddress
@@ -453,6 +466,9 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			}
 			defer manager.End(session)
 			if override.Port != 0 {
+				if o.config.Minecraft.ManagedDomain != "" {
+					metadata.SRV = nil
+				}
 				metadata.DestinationHostname, metadata.DestinationPort = override.Address, override.Port
 				metadata.Minecraft.RewrittenPort = override.Port
 			}
@@ -464,7 +480,7 @@ func (o *Outbound) InjectConnection(ctx context.Context, conn *bufio.CachedConn,
 			return common.Cause("connect server: ", err)
 		}
 		hostname := metadata.Minecraft.RewrittenDestination
-		if o.config.Minecraft.EnableHostnameRewrite {
+		if o.config.Minecraft.ManagedDomain == "" && o.config.Minecraft.EnableHostnameRewrite {
 			hostname = o.config.Minecraft.RewrittenHostname
 			if hostname == "" {
 				hostname = o.config.TargetAddress
