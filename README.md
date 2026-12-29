@@ -1,6 +1,6 @@
 # Minecraft-Server-Proxy
 
-Minecraft Java 版 TCP 代理，内置中文网页控制台和 HTTP API。基于 [layou233/ZBProxy](https://github.com/layou233/ZBProxy) 的 `dev-next` 分支开发，保留多入口、多出站、规则路由、地址重写和 SOCKS 上游支持。
+Minecraft Java 版 TCP 和基岩版 UDP 代理，内置中文网页控制台和 HTTP API。基于 [layou233/ZBProxy](https://github.com/layou233/ZBProxy) 的 `dev-next` 分支开发。Java 版支持规则路由、地址重写和 SOCKS 上游，基岩版支持独立 UDP 端口、RakNet 转发与服务器流量统计。
 
 [启动与配置](MANAGEMENT.zh-CN.md) · [HTTP API](MANAGEMENT.zh-CN.md#http-api) · [上游项目](https://github.com/layou233/ZBProxy) · [Apache-2.0](LICENSE)
 
@@ -13,9 +13,9 @@ Minecraft Java 版 TCP 代理，内置中文网页控制台和 HTTP API。基于
 | 页面 | 可用功能 |
 |---|---|
 | 运行概览 | 查看在线会话、运行时长、上下行流量和近 1 小时、24 小时或 7 天的在线趋势 |
-| [服务器管理](MANAGEMENT.zh-CN.md#服务器管理) | 添加、编辑、启停、删除子域名转发，复制玩家连接地址，按服务器选择 SRV |
+| [服务器管理](MANAGEMENT.zh-CN.md#服务器管理) | 添加、编辑、启停、删除服务器，复制地址。Java 版按域名转发，基岩版按 UDP 端口转发 |
 | 玩家管理 | 搜索会话、查看客户端 UUID 和来源地址、断开连接、分配玩家专属线路 |
-| 流量统计 | 查询累计上下行字节，按上传、下载或总流量排序 |
+| 流量统计 | 查看 Java 版玩家流量及基岩版服务器流量 |
 | 访问控制 | 增删黑白名单，切换白名单验证 |
 | 代理设置 | 修改全局人数上限、专属线路和服务器列表 MOTD |
 | 事件日志 | 查看近期登录、断开和管理操作 |
@@ -45,6 +45,8 @@ bash launch/start-managed.sh
 部署到远程主机时，管理端只允许回环监听。在本机运行 `ssh -N -L 18080:127.0.0.1:8080 user@server`，再打开 [本机转发地址](http://127.0.0.1:18080/)。
 
 ## 配置
+
+基岩版需要启用管理和 `ManagedDomain`。在「服务器管理」中选择「基岩版 · UDP」，填写上游地址和端口，再为玩家分配独立的 UDP 端口，默认从 19132 开始。玩家认证和访问控制由基岩版上游处理。详见[基岩版配置](MANAGEMENT.zh-CN.md#基岩版)。
 
 - 直接运行可执行文件时，通过 `MSP_ADMIN_PASSWORD` 启用管理。未设置管理密码时只运行代理，管理端名单、上限和统计均不生效。
 - 监听地址使用 `MSP_ADMIN_LISTEN`，默认 `127.0.0.1:8080`。管理状态路径使用 `MSP_ADMIN_STATE`，默认 `Minecraft-Server-Proxy-management.json`。

@@ -1,4 +1,4 @@
-# Minecraft-Server-Proxy 3.3.0 使用说明
+# Minecraft-Server-Proxy 3.4.0 使用说明
 
 本项目是 [layou233/ZBProxy](https://github.com/layou233/ZBProxy/tree/5570a6aec577aefebe7704e1919732428111e5e7) 的独立 fork，基于 dev-next 提交 5570a6a。保留上游 Apache-2.0 许可证。管理功能用 Go 独立实现，接口设计参考 [Minecraft-Speed-Proxy WebAPI](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。中文管理后台和 API 随 Go 程序一起启动。
 
@@ -24,7 +24,7 @@ $headers = @{ Authorize = $login.token }
 Invoke-RestMethod -Uri "$base/get_traffic" -Headers $headers | ConvertTo-Json -Depth 5
 ```
 
-需要白名单时，将下例的 Alice 改成实际玩家名，再执行。启用会影响所有受管理的 Minecraft 出站。
+需要白名单时，将下例的 Alice 改成实际玩家名，再执行。启用会影响所有受管理的 Java 版 Minecraft 出站。
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri "$base/add_whitelist_user" -Headers $headers -ContentType 'application/json' -Body '{"username":"Alice"}'
@@ -63,7 +63,20 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 - 一个实例使用一个小写托管域名。列表保存在 `MSP_ADMIN_STATE` 指定的管理状态文件中，按完整域名区分。静态规则不会自动导入。迁移前备份基础配置与管理状态，切换后在面板中添加原服务器。
 - 子域名只支持一级前缀，保留 `admin`。不要将目标设为代理自身。启用表示允许转发，不代表上游在线。未知、已停用或已删除的地址均拒绝新连接。关闭管理时，托管出站也会拒绝连接。
-- 面板保存后，新连接和服务器列表查询立即使用新设置，现有会话不会断开。玩家专属线路只在匹配到已启用的入口后覆盖登录目标。全局 MOTD 和访问策略继续生效。
+- Java 版保存后，新连接和服务器列表查询立即使用新设置，现有会话不会断开。玩家专属线路只在匹配到已启用的入口后覆盖登录目标。Java 版全局 MOTD 和访问策略继续生效。
+
+### 基岩版
+
+1. 启用上述管理服务和 `ManagedDomain` 后，打开「服务器管理 → 添加服务器」，选择「基岩版 · UDP」。已有未指定版本的服务器仍然使用 Java 版。
+2. 填写名称和子域名前缀，例如 `pe`。目标域名或 IP 填基岩版服务器的实际地址，目标端口通常为 19132。原生基岩服或已启用基岩版入口的跨平台服均可。此功能不会将基岩版协议转换为 Java 版协议。
+3. 玩家连接端口可选 1024 至 65535。确保该端口在主机防火墙和云安全组允许 UDP，容器部署时也需映射 UDP。面板从 19132 开始推荐未分配端口。启用后，玩家在游戏内分别填写地址 `pe.mc.example.org` 和端口 `19132`。
+4. 再添加一个基岩服时可使用 `pe2.mc.example.org` 和端口 `19133`。同一 IP 上的基岩服按端口区分，域名只用于解析 IP。任何解析到同一 IP 的域名都可以访问该 UDP 端口。每条记录独占一个端口，停用后释放监听，删除后解除分配。
+
+基岩版转发独立于 Java 版 TCP 路由。启用后监听所有可用网卡，使用系统 UDP 直连上游。查询包保留服务器描述和人数，若返回了 IPv4 与 IPv6 端口，代理会将它们改为玩家连接端口。更改目标、子域名、端口或版本，以及停用、删除时会清理该线路的 UDP 会话。若重启后端口被占用，面板会显示监听失败，可编辑为其他端口。
+
+基岩版不解析登录身份。请在基岩服端设置认证、名单和人数限制。面板的玩家名、UUID、踢人、玩家专属线路、玩家黑白名单、人数上限、在线趋势、MOTD 覆盖和 SRV 选项适用于 Java 版。基岩版会话数从 RakNet 第二阶段握手响应开始统计，客户端停止发送数据后约 90 秒回收，可能与实际在线人数不同。发现查询和未完成握手的映射空闲 6 秒后回收。每个端口最多保留 512 个映射，进程总计最多 1024 个。每个端口每秒最多处理 100 个发现和初始握手请求。
+
+基岩版流量按完整域名累计，包含成功转发的 UDP 负载和发现查询，不含 IP 与 UDP 头。删除或更名后历史流量仍保留在原域名下。两版合计用于概览和总流量显示。
 
 ## HTTP API
 
@@ -84,13 +97,14 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 | GET | get_blacklist | black_list |
 | POST | add_blacklist_user、remove_blacklist_user | `{"username":"Alice"}` |
 | GET | get_user_proxies | user_proxies 内含 username、proxy_target_addr、proxy_target_port。多路由没有唯一默认目标，default_proxy 为空 |
-| GET | get_servers | 返回 domain 和按域名排序的 servers。domain 为空时尚未配置托管出站 |
+| GET | get_servers | 返回 domain、按域名排序的 servers、各域名的 bedrock_sessions 及监听失败的 unavailable 域名列表 |
 | POST | add_server | `{"server":{"name":"Hypixel","subdomain":"hypixel","address":"mc.hypixel.net","port":25565,"enabled":true,"srv":true}}` |
+| POST | add_server | 基岩版示例 `{"server":{"name":"Bedrock","edition":"bedrock","subdomain":"pe","listen_port":19132,"address":"play.example.net","port":19132,"enabled":true,"srv":false}}`。端口冲突返回 409。Java 版 edition 可省略或填 java |
 | POST | update_server | 传入 original（原子域名前缀）和完整 server 对象。可改名或通过 enabled 启停 |
 | POST | remove_server | `{"original":"hypixel"}`。三种写操作均可附带 domain，更新和删除还可传入 previous（修改前的服务器对象）。子域名重复或配置冲突时返回 409 |
 | POST | set_user_proxy | `{"username":"Alice","proxy_address":"mc.example.org","proxy_port":25565}`，覆盖该玩家登录时的目标及握手地址。仅授予可信管理员此权限 |
 | POST | remove_user_proxy | `{"username":"Alice"}`，恢复 ZBProxy 原路由 |
-| GET | get_traffic | players 为按小写玩家名索引的累计流量，total 是全局累计值，均含 upload_bytes、download_bytes |
+| GET | get_traffic | players 按 Java 版玩家名统计，bedrock 按基岩版服务器域名统计，total 为两版合计。各项均含 upload_bytes 和 download_bytes |
 | GET | get_logs | logs 为本次运行最近 500 条会话和管理事件，包含 timestamp、message |
 | GET | get_start_time | start_time 与 now_time |
 | POST | get_online_number_list | `{"start_time":0,"end_time":0,"granularity":"minute"}`，0 表示从最早记录查到现在，返回 user_numbers |

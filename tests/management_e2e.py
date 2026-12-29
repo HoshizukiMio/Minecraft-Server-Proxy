@@ -1,5 +1,6 @@
 """Local integration test: python tests/management_e2e.py /path/to/Minecraft-Server-Proxy"""
 import http.client
+import bedrock
 import json
 import os
 from pathlib import Path
@@ -234,6 +235,14 @@ def run():
                 assert remote.recv(1)
             api("remove_server", dict(original="new"))
             rejected("new.mc.example.org")
+            pe, traffic = bedrock.exercise(api, rejected)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=6)
+        proc = start()
+        try:
+            token = api("login", {"password": PASSWORD})["token"]
+            bedrock.restored(api, pe, traffic)
         finally:
             proc.terminate()
             proc.wait(timeout=6)

@@ -12,10 +12,15 @@ function serverList() {
     .map((s) => {
       const target = s.address.includes(":") ? "[" + s.address + "]" : s.address;
       const sub = s.subdomain;
+      const bedrock = s.edition === "bedrock";
+      const host = sub + "." + domain;
+      const failed = model.unavailable.includes(host);
+      const edition = bedrock ? "基岩版 · UDP" : "Java 版 · TCP";
+      const active = bedrock && s.enabled ? " · " + (model.bedrock_sessions[host] ?? 0) + " 个 UDP 会话" : "";
       return `<article class="server-entry">
       <div><div class="flex"><h3>${esc(s.name)}</h3>
-        <span class="tag ${s.enabled ? "" : "off"}">${s.enabled ? "已启用" : "已停用"}</span></div>
-        <p>${esc(sub + "." + domain)}</p></div>
+        <span class="tag ${!failed && s.enabled ? "" : "off"}">${failed ? "端口监听失败" : s.enabled ? "已启用" : "已停用"}</span></div>
+        <p>${esc(host)}${bedrock ? " · 端口 " + s.listen_port : ""}</p><small>${edition}${active}</small></div>
       <div><small>目标服务器${s.srv ? " · SRV 优先" : ""}</small>
         <p>${esc(target)}:${s.port}</p></div>
       <div class="actions">
@@ -29,7 +34,7 @@ function serverList() {
   return card(
     "servers",
     "游戏服务器 · " + servers.filter((s) => s.enabled).length + " / " + servers.length + " 已启用",
-    `<p class="server-info">*.${esc(domain)} 下的地址按子域名转发。保存后对新连接生效，在线玩家不受影响。</p>` +
+    `<p class="server-info">Java 版按子域名转发，基岩版按 UDP 端口转发。连接基岩服时，请分别填写地址和端口。</p>` +
       (rows || empty("servers", "暂无服务器，添加后即可分配连接地址")),
     button("new-server", icon("plus") + "添加服务器", "", "primary compact"),
   );
@@ -49,8 +54,10 @@ async function serverAction(action, sub) {
     }
     return;
   }
+  const isBE = s?.edition === "bedrock";
+  const impact = isBE ? "该端口的 UDP 会话将断开。" : "现有连接不受影响。";
   if (action === "delete-server")
-    return confirmAction("删除服务器", "确认删除 " + host + "？此地址将不再接受新连接。", "remove_server", {
+    return confirmAction("删除服务器", "确认删除 " + host + "？" + impact, "remove_server", {
       original: sub,
       domain,
       previous: s,
@@ -59,19 +66,32 @@ async function serverAction(action, sub) {
     const label = s.enabled ? "停用" : "启用";
     return editor(
       label + "服务器",
-      "<p>确认" + label + " " + esc(host) + "？现有连接不受影响。</p>",
+      "<p>确认" + label + " " + esc(host) + "？" + (s.enabled ? impact : "") + "</p>",
       label,
       () =>
         api("update_server", { domain, previous: s, original: sub, server: { ...s, enabled: !s.enabled } }),
       s.enabled,
     );
   }
+  const used = new Set(servers.filter((row) => row !== s).map((row) => row.listen_port));
+  let suggested = 19132;
+  while (used.has(suggested) && suggested < 65535) suggested++;
   const op = s ? "update_server" : "add_server";
   editor(
     s ? "编辑服务器" : "添加服务器",
-    field("显示名称", "name", s?.name, 'maxlength="48" placeholder="Hypixel"') +
+    `<label>游戏版本<select name="edition"><option value="java">Java 版 · TCP</option><option value="bedrock" ${isBE ? "selected" : ""}>基岩版 · UDP</option></select></label>` +
+      field("显示名称", "name", s?.name, 'maxlength="48" placeholder="Hypixel"') +
       field("子域名前缀", "subdomain", sub, 'maxlength="63" placeholder="hypixel" autocapitalize="none"') +
       '<div id="server-preview"></div>' +
+      '<div id="udp-port">' +
+      field(
+        "玩家连接端口 · UDP",
+        "listen_port",
+        s?.listen_port ?? suggested,
+        'type="number" min="1024" max="65535"',
+      ) +
+      "<small>每个基岩服独占一个 UDP 端口。玩家黑白名单、人数上限和专属线路仅适用于 Java 版。</small></div>" +
+      (isBE && s.enabled ? "<small>修改子域名、版本、端口或上游会断开当前 UDP 会话。</small>" : "") +
       field(
         "目标域名或 IP",
         "address",
@@ -79,7 +99,7 @@ async function serverAction(action, sub) {
         'maxlength="253" placeholder="mc.hypixel.net" autocapitalize="none"',
       ) +
       field("目标端口", "port", s?.port ?? 25565, 'type="number" min="1" max="65535"') +
-      `<label class="server-switch"><input type="checkbox" name="srv" ${s?.srv ? "checked" : ""}>优先使用 Minecraft SRV 记录</label>
+      `<label id="srv-option" class="server-switch"><input type="checkbox" name="srv" ${s?.srv ? "checked" : ""}>优先使用 Minecraft SRV 记录</label>
       <label class="server-switch"><input type="checkbox" name="enabled" ${s?.enabled !== false ? "checked" : ""}>启用此服务器</label>`,
     "保存",
     (d) => {
@@ -90,24 +110,48 @@ async function serverAction(action, sub) {
         throw Error("请使用字母、数字或中间的连字符，admin 为保留名称");
       if (!address || address === domain || address.endsWith("." + domain) || /[\/\s]/.test(address))
         throw Error("请填写源服务器域名或 IP，避免转发回本代理");
+      const bedrock = d.edition === "bedrock";
+      if (bedrock && used.has(Number(d.listen_port))) throw Error("该 UDP 端口已分配，请换一个端口");
       return api(op, {
         domain,
         previous: s,
         original: sub,
         server: {
           name: d.name.trim(),
+          edition: d.edition,
+          listen_port: bedrock ? Number(d.listen_port) : 0,
           subdomain,
           address,
           port: Number(d.port),
-          srv: !!d.srv,
+          srv: !bedrock && !!d.srv,
           enabled: !!d.enabled,
         },
       });
     },
   );
   const input = $("#fields [name=subdomain]");
-  input.oninput = () =>
-    ($("#server-preview").textContent =
-      "连接地址 · " + (input.value.trim().toLowerCase() || "…") + "." + domain);
-  input.oninput();
+  const edition = $("#fields [name=edition]"),
+    listen = $("#fields [name=listen_port]"),
+    port = $("#fields [name=port]");
+  function preview() {
+    const bedrock = edition.value === "bedrock";
+    $("#fields [name=address]").placeholder = bedrock ? "play.example.net" : "mc.hypixel.net";
+    $("#fields [name=subdomain]").placeholder = bedrock ? "pe" : "hypixel";
+    $("#fields [name=name]").placeholder = bedrock ? "Bedrock" : "Hypixel";
+    $("#udp-port").hidden = listen.disabled = !bedrock;
+    $("#srv-option").hidden = bedrock;
+    $("#server-preview").textContent =
+      "连接地址 · " +
+      (input.value.trim().toLowerCase() || "…") +
+      "." +
+      domain +
+      (bedrock ? " · UDP " + listen.value : "");
+  }
+  edition.onchange = () => {
+    const bedrock = edition.value === "bedrock";
+    if (!port.value || port.value === (bedrock ? "25565" : "19132")) port.value = bedrock ? "19132" : "25565";
+    preview();
+  };
+  listen.oninput = input.oninput = preview;
+  preview();
 }

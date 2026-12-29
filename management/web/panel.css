@@ -694,6 +694,16 @@ code {
   display: flex;
   align-items: center;
 }
+#fields select {
+  width: 100%;
+}
+#editor:has([name="edition"]) #fields label {
+  gap: 4px;
+  margin: 10px 0;
+}
+#editor:has([name="edition"]) #fields input:not([type="checkbox"]) {
+  padding-block: 8px;
+}
 #fields .server-switch input {
   padding: 0;
   width: 17px;
