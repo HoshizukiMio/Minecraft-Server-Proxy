@@ -26,15 +26,16 @@ var magic = []byte{0, 255, 255, 0, 254, 254, 254, 254, 253, 253, 253, 253, 18, 5
 // A route has one public socket and a separate connected socket for each
 // client IP:port. The kernel filters replies by the selected upstream address.
 type Relay struct {
-	socket   *net.UDPConn
-	port     uint16
-	mu       sync.Mutex
-	route    *Route
-	peers    map[netip.AddrPort]*peer
-	closed   bool
-	wg       sync.WaitGroup
-	window   int64
-	attempts int
+	socket    *net.UDPConn
+	port      uint16
+	mu        sync.Mutex
+	route     *Route
+	peers     map[netip.AddrPort]*peer
+	exchanges map[*Exchange]struct{}
+	closed    bool
+	wg        sync.WaitGroup
+	window    int64
+	attempts  int
 }
 
 type Counters struct {
@@ -87,6 +88,9 @@ func (r *Relay) Apply(route Route) {
 }
 
 func (r *Relay) resetLocked() {
+	for x := range r.exchanges {
+		x.socket.Close()
+	}
 	for addr, p := range r.peers {
 		p.cancel()
 		if p.remote != nil {

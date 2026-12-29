@@ -396,7 +396,7 @@ function render() {
       if (udp.length)
         html += card(
           "servers",
-          "基岩版 RakNet 转发流量",
+          "基岩版游戏转发流量",
           table(
             ["连接地址", "上传", "下载", "合计"],
             udp.map(([host, b]) => [

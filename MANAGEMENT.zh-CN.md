@@ -1,4 +1,4 @@
-# Minecraft-Server-Proxy 3.4.1 使用说明
+# Minecraft-Server-Proxy 3.5.0 使用说明
 
 本项目是 [layou233/ZBProxy](https://github.com/layou233/ZBProxy/tree/5570a6aec577aefebe7704e1919732428111e5e7) 的独立 fork，基于 dev-next 提交 5570a6a。保留上游 Apache-2.0 许可证。管理功能用 Go 独立实现，接口设计参考 [Minecraft-Speed-Proxy WebAPI](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。中文管理后台和 API 随 Go 程序一起启动。
 
@@ -90,7 +90,11 @@ pe.mc.example.org, https://pe.mc.example.org:19132 {
 }
 ```
 
-用 `curl https://pe.mc.example.org:19132/v1/join` 检查是否返回版本和人数。服务仅代理已启用基岩服的 GET 查询和 POST 加入请求。修改域名或玩家端口后需同步更新 HTTPS 入口。游戏数据由客户端和上游通过 WebRTC 协商，当前不经过 RakNet 转发器，也不计入 UDP 会话和流量统计。
+用 `curl https://pe.mc.example.org:19132/v1/join` 检查是否返回版本和人数。服务仅代理已启用基岩服的 GET 查询和 POST 加入请求。修改域名或玩家端口后需同步更新 HTTPS 入口。
+
+要让 WebRTC 游戏流量也经过代理，在服务环境中配置 `MSP_BEDROCK_PUBLIC_IP` 为代理机对外可达的公网 IPv4，并允许 UDP 30200–30711 直达该机相同端口。重启后每次加入会临时分配一个中转端口，客户端仍使用原游戏入口。未设置该变量时仅转发信令。当前支持单一数据通道媒体段和公网 IPv4 UDP 上游候选地址，优先选择最高优先级的候选。最多同时分配 128 个会话，等待客户端 22 秒，接通后空闲 90 秒释放。实际中转的 WebRTC 负载与 RakNet 流量合并统计，不包括 HTTPS 请求。
+
+中转只替换 ICE 网络候选地址，保留双方的身份断言和证书指纹。客户端和上游端到端加密，登录包里的 ServerAddress 仍由游戏客户端填写。若源站按该字段分服，代理域名可能进入默认大厅。服务器列表正常不代表已经进入指定房间。
 
 ## HTTP API
 

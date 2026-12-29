@@ -9,11 +9,14 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/protocol/bedrock"
 )
 
 // NetherNet's HTTPS discovery and SDP exchange are separate from RakNet.
@@ -22,15 +25,23 @@ type signaling struct {
 	manager   *Manager
 	transport http.RoundTripper
 	slots     chan struct{}
+	public    netip.Addr
 }
 
-func startSignaling(m *Manager, address string) (func(), error) {
+func startSignaling(m *Manager, address, publicIP string) (func(), error) {
 	if address == "" {
 		return func() {}, nil
 	}
 	host, _, err := net.SplitHostPort(address)
 	if err != nil || !net.ParseIP(host).IsLoopback() {
 		return nil, errors.New("MSP_BEDROCK_LISTEN requires a loopback IP and port")
+	}
+	var public netip.Addr
+	if publicIP != "" {
+		public, err = netip.ParseAddr(publicIP)
+		if err != nil || !public.Is4() || !public.IsGlobalUnicast() || public.IsPrivate() {
+			return nil, errors.New("MSP_BEDROCK_PUBLIC_IP requires a public IPv4 address")
+		}
 	}
 	ln, err := net.Listen("tcp", address)
 	if err != nil {
@@ -44,7 +55,7 @@ func startSignaling(m *Manager, address string) (func(), error) {
 		MaxConnsPerHost:        32,
 		MaxResponseHeaderBytes: 16384,
 	}
-	srv := &http.Server{Handler: &signaling{m, transport, make(chan struct{}, 64)}, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 16384}
+	srv := &http.Server{Handler: &signaling{m, transport, make(chan struct{}, 64), public}, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 16384}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("NetherNet signaling: %v", err)
@@ -54,6 +65,36 @@ func startSignaling(m *Manager, address string) (func(), error) {
 }
 
 var joinPath = regexp.MustCompile(`^/v1/join/[A-Za-z0-9_-]{1,128}$`)
+
+// Some clients include their selected endpoint as an additional hint.
+// Preserve query order, unknown fields, and the signed identity in the SDP.
+func upstreamQuery(raw, proxy string, s Server) string {
+	parts := strings.Split(raw, "&")
+	if host, _, err := net.SplitHostPort(proxy); err == nil {
+		proxy = host
+	}
+	for i, p := range parts {
+		key, encoded, ok := strings.Cut(p, "=")
+		if !ok {
+			continue
+		}
+		switch strings.ToLower(key) {
+		case "host", "hostname", "server", "address", "serveraddress", "server_address":
+		default:
+			continue
+		}
+		value, err := url.QueryUnescape(encoded)
+		if err != nil {
+			continue
+		}
+		if strings.EqualFold(value, proxy) {
+			parts[i] = key + "=" + url.QueryEscape(s.Address)
+		} else if strings.EqualFold(value, net.JoinHostPort(proxy, strconv.Itoa(int(s.ListenPort)))) {
+			parts[i] = key + "=" + url.QueryEscape(net.JoinHostPort(s.Address, strconv.Itoa(int(s.Port))))
+		}
+	}
+	return strings.Join(parts, "&")
+}
 
 func (h *signaling) route(authority string) (Server, bool) {
 	host, port, err := net.SplitHostPort(authority)
@@ -110,7 +151,30 @@ func (h *signaling) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Upstream is always the configured server, never an address from the
 	// client's request. Do not log SDP, forward cookies or follow redirects.
-	endpoint := url.URL{Scheme: "https", Host: net.JoinHostPort(s.Address, strconv.Itoa(int(s.Port))), Path: r.URL.Path, RawQuery: r.URL.RawQuery}
+	endpoint := url.URL{Scheme: "https", Host: net.JoinHostPort(s.Address, strconv.Itoa(int(s.Port))), Path: r.URL.Path, RawQuery: upstreamQuery(r.URL.RawQuery, r.Host, s)}
+	var exchange *bedrock.Exchange
+	if post && h.public.IsValid() {
+		m := h.manager
+		m.mu.Lock()
+		relay := m.udp.listeners[s.ListenPort]
+		m.mu.Unlock()
+		if relay == nil {
+			w.WriteHeader(503)
+			return
+		}
+		var err error
+		exchange, body, err = relay.BeginICE(h.public, endpoint.Host, body)
+		if err != nil {
+			log.Printf("NetherNet offer: %v", err)
+			w.WriteHeader(400)
+			return
+		}
+		defer func() {
+			if exchange != nil {
+				exchange.Close()
+			}
+		}()
+	}
 	timeout := 8 * time.Second
 	attempts := 1
 	if get {
@@ -156,6 +220,16 @@ func (h *signaling) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 		} else {
+			if exchange != nil && bytes.Contains(data, []byte("m=application ")) {
+				data, err = exchange.Answer(data)
+				if err != nil {
+					log.Printf("NetherNet answer: %v", err)
+					w.WriteHeader(502)
+					return
+				}
+				exchange = nil
+				log.Printf("NetherNet: %s negotiated UDP relay", s.Subdomain)
+			}
 			w.Header().Set("Content-Type", "application/sdp")
 		}
 		w.WriteHeader(res.StatusCode)

@@ -10,12 +10,19 @@ import (
 
 type signalTransport func(*http.Request) (*http.Response, error)
 
+func TestUpstreamQuery(t *testing.T) {
+	s := Server{Address: "source.example.net", Port: 19133, ListenPort: 19132}
+	if got := upstreamQuery("platform=7&address=pe.example.org%3A19132&id=123&other=pe.example.org", "pe.example.org:19132", s); got != "platform=7&address=source.example.net%3A19133&id=123&other=pe.example.org" {
+		t.Fatal(got)
+	}
+}
+
 func (f signalTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestNetherNet(t *testing.T) {
 	m := newManager(t)
 	defer m.Close()
-	if _, err := startSignaling(m, "0.0.0.0:0"); err == nil {
+	if _, err := startSignaling(m, "0.0.0.0:0", ""); err == nil {
 		t.Fatal("public listener")
 	}
 	if err := m.SetServerDomain("mc.example.org"); err != nil {

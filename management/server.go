@@ -42,7 +42,7 @@ func Start(ctx context.Context) (context.Context, func(), error) {
 		ln.Close()
 		return ctx, nil, err
 	}
-	stopSignaling, err := startSignaling(m, os.Getenv("MSP_BEDROCK_LISTEN"))
+	stopSignaling, err := startSignaling(m, os.Getenv("MSP_BEDROCK_LISTEN"), os.Getenv("MSP_BEDROCK_PUBLIC_IP"))
 	if err != nil {
 		ln.Close()
 		m.Close()
