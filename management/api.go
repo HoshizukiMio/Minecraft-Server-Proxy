@@ -263,11 +263,7 @@ func (m *Manager) query(op string) object {
 		for _, v := range totals {
 			all = all.add(v)
 		}
-		bedrock := m.udpTrafficLocked()
-		for _, v := range bedrock {
-			all = all.add(v)
-		}
-		return object{"players": totals, "bedrock": bedrock, "total": all}
+		return object{"players": totals, "total": all}
 	}
 	return nil
 }

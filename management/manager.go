@@ -89,7 +89,6 @@ type event struct {
 	Message string `json:"message"`
 }
 type state struct {
-	Bedrock map[string]Traffic `json:"bedrock_traffic,omitempty"`
 	Servers map[string]Server  `json:"servers,omitempty"`
 	Version int                `json:"version"`
 	Policy  policy             `json:"policy"`
@@ -97,7 +96,6 @@ type state struct {
 	History []sample           `json:"history"`
 }
 type Manager struct {
-	udp      udpManager
 	domain   string
 	mu       sync.Mutex
 	path     string
@@ -185,7 +183,6 @@ func clone[T any](src map[string]T) map[string]T {
 // Snapshot active sessions without rolling them into the in-memory closed-session totals.
 func (m *Manager) saveLocked() error {
 	snap := m.state
-	snap.Bedrock = m.udpTrafficLocked()
 	snap.Totals = m.totalsLocked()
 	f, err := os.CreateTemp(filepath.Dir(m.path), ".zb-state-*")
 	if err != nil {
@@ -203,7 +200,6 @@ func (m *Manager) saveLocked() error {
 		err = os.Rename(f.Name(), m.path)
 	}
 	if err == nil {
-		m.udp.saved = snap.Bedrock
 		m.dirty = false
 	}
 	return err
@@ -212,7 +208,7 @@ func (m *Manager) Flush() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sampleLocked()
-	if m.dirty || len(m.sessions) > 0 || m.udpChangedLocked() {
+	if m.dirty || len(m.sessions) > 0 {
 		return m.saveLocked()
 	}
 	return nil
@@ -220,7 +216,6 @@ func (m *Manager) Flush() error {
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	m.closed = true
-	m.applyBedrock(udpPlan{})
 	var conns []net.Conn
 	for _, s := range m.sessions {
 		conns = append(conns, s.local)

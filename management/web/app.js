@@ -131,8 +131,6 @@ async function api(op, data) {
       if (op !== "login" && key === token) signout("登录已过期，请重新登录");
       throw Error(op === "login" ? "管理密码错误" : "请重新登录");
     }
-    if (r.status === 409 && (await r.json()).message === "UDP port unavailable")
-      throw Error("UDP 端口已被占用或无法监听，请更换端口");
     if (!r.ok)
       throw Error(
         {
@@ -259,7 +257,7 @@ setInterval(() => {
     !document.hidden &&
     !$("dialog").open &&
     !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) &&
-    ["overview", "players", "traffic", "logs", "servers"].includes(page)
+    ["overview", "players", "traffic", "logs"].includes(page)
   )
     load();
 }, 5000);
@@ -303,7 +301,7 @@ function overview() {
   ]
     .map(([v, l]) => button("period", l, v, v === period ? "active" : ""))
     .join("")}</div>`;
-  return `<div class="stats">${stat("players", "Java 版在线玩家", n + " <small>/ " + (model.max_users < 0 ? "不限" : model.max_users) + "</small>")}${stat("up", "累计上传", fmt(t.upload_bytes, true))}${stat("down", "累计下载", fmt(t.download_bytes, true))}${stat("clock", "运行时长", duration(model.now_time - model.start_time))}</div>
+  return `<div class="stats">${stat("players", "在线玩家", n + " <small>/ " + (model.max_users < 0 ? "不限" : model.max_users) + "</small>")}${stat("up", "累计上传", fmt(t.upload_bytes, true))}${stat("down", "累计下载", fmt(t.download_bytes, true))}${stat("clock", "运行时长", duration(model.now_time - model.start_time))}</div>
  <div class="split">${card("chart", "在线人数趋势", '<canvas id="chart" role="img" aria-label="在线人数历史曲线"></canvas>', range)}
  ${card("pie", "流量分布", `<div class="usage"><div class="ring"><canvas id="ring"></canvas><div><small>总流量</small><strong>${fmt(t.upload_bytes + t.download_bytes)}</strong></div></div><div class="stack"><div><div class="legend">上传流量</div><b>${fmt(t.upload_bytes)}</b></div><div><div class="legend down">下载流量</div><b>${fmt(t.download_bytes)}</b></div></div></div>`)}</div>
  ${card("players", "在线玩家", sessions(true), '<a class="muted" href="#players">全部玩家 ' + icon("right") + "</a>")}`;
@@ -385,27 +383,12 @@ function render() {
     case "traffic": {
       const t = model.total;
       html =
-        `<div class="stats">${stat("pie", "累计流量", fmt(t.upload_bytes + t.download_bytes, true))}${stat("up", "累计上传", fmt(t.upload_bytes, true))}${stat("down", "累计下载", fmt(t.download_bytes, true))}${stat("players", "Java 版玩家名", Object.keys(model.players).length)}</div>` +
+        `<div class="stats">${stat("pie", "累计流量", fmt(t.upload_bytes + t.download_bytes, true))}${stat("up", "累计上传", fmt(t.upload_bytes, true))}${stat("down", "累计下载", fmt(t.download_bytes, true))}${stat("players", "累计玩家名", Object.keys(model.players).length)}</div>` +
         card(
           "traffic",
-          "Java 版玩家流量",
+          "玩家流量排行",
           '<div id="results">' + trafficTable() + "</div>",
           `<div class="flex">${search()}<select id="sort" aria-label="流量排序"><option value="total">按总流量</option><option value="upload_bytes">按上传</option><option value="download_bytes">按下载</option></select></div>`,
-        );
-      const udp = Object.entries(model.bedrock || {});
-      if (udp.length)
-        html += card(
-          "servers",
-          "基岩版游戏转发流量",
-          table(
-            ["连接地址", "上传", "下载", "合计"],
-            udp.map(([host, b]) => [
-              esc(host),
-              fmt(b.upload_bytes),
-              fmt(b.download_bytes),
-              fmt(b.upload_bytes + b.download_bytes),
-            ]),
-          ),
         );
       break;
     }
@@ -414,7 +397,7 @@ function render() {
         card(
           "access",
           "白名单验证 · " + (model.whitelist_status ? "已开启" : "已关闭"),
-          "<p>名单仅适用于 Java 版，黑名单优先。名单仅影响之后的登录，已连接的玩家可以在玩家管理中手动断开。</p>",
+          "<p>黑名单优先。名单仅影响之后的登录，已连接的玩家可以在玩家管理中手动断开。</p>",
           button("switch", model.whitelist_status ? "关闭白名单" : "开启白名单"),
         ) +
         '<div class="pair">' +
@@ -424,8 +407,8 @@ function render() {
       break;
     case "settings":
       html =
-        `<div class="pair">${card("players", "Java 版人数上限", `<h1>${model.max_users < 0 ? "不限" : model.max_users + " 人"}</h1><p>当前有 ${model.online_users.length} 个会话，调整上限不会断开现有连接。</p>`, button("limit", "修改上限"))}
- ${card("settings", "Java 版服务器列表 · MOTD", model.motd ? `<code>${esc(JSON.stringify(model.motd, null, 2))}</code>` : "<p>当前使用原路由的服务器列表配置。</p>", button("motd", "编辑") + (model.motd ? button("reset", "恢复默认") : ""))}</div>` +
+        `<div class="pair">${card("players", "全局人数上限", `<h1>${model.max_users < 0 ? "不限" : model.max_users + " 人"}</h1><p>当前有 ${model.online_users.length} 个会话，调整上限不会断开现有连接。</p>`, button("limit", "修改上限"))}
+ ${card("settings", "服务器列表 · MOTD", model.motd ? `<code>${esc(JSON.stringify(model.motd, null, 2))}</code>` : "<p>当前使用原路由的服务器列表配置。</p>", button("motd", "编辑") + (model.motd ? button("reset", "恢复默认") : ""))}</div>` +
         routes();
       break;
     case "logs":

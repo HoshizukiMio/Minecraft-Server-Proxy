@@ -3,7 +3,6 @@ package msp
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
@@ -125,9 +124,7 @@ func (i *Instance) Start() error {
 	}
 
 	if m := management.FromContext(i.ctx); m != nil {
-		if err := m.SetServerDomain(domain); err != nil {
-			return fmt.Errorf("initialize Bedrock listeners: %w", err)
-		}
+		m.SetServerDomain(domain)
 	}
 	// initialize services
 	i.serviceMap = make(map[string]adapter.Service, len(i.config.Services))
@@ -210,10 +207,7 @@ func (i *Instance) UpdateConfig() {
 	}
 
 	if m := management.FromContext(i.ctx); m != nil {
-		if err := m.SetServerDomain(domain); err != nil {
-			i.logger.Error().Err(err).Msg("Error updating Bedrock listeners")
-			return
-		}
+		m.SetServerDomain(domain)
 	}
 	// update services
 	newServiceMap := make(map[string]adapter.Service, len(i.config.Services))

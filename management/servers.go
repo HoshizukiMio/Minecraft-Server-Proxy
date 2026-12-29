@@ -9,14 +9,12 @@ import (
 // Servers are keyed by the full hostname so a change of ManagedDomain never
 // publishes entries from another zone.
 type Server struct {
-	Edition    string `json:"edition,omitempty"`
-	ListenPort uint16 `json:"listen_port,omitempty"`
-	Name       string `json:"name"`
-	Subdomain  string `json:"subdomain"`
-	Address    string `json:"address"`
-	Port       uint16 `json:"port"`
-	Enabled    bool   `json:"enabled"`
-	SRV        bool   `json:"srv"`
+	Name      string `json:"name"`
+	Subdomain string `json:"subdomain"`
+	Address   string `json:"address"`
+	Port      uint16 `json:"port"`
+	Enabled   bool   `json:"enabled"`
+	SRV       bool   `json:"srv"`
 }
 
 type serverChange struct {
@@ -46,34 +44,13 @@ func ValidServerDomain(domain string) bool {
 	return strings.ToLower(domain) == domain && strings.Contains(domain, ".") && len(domain) <= 251 && validDNS(domain) && net.ParseIP(domain) == nil
 }
 
-func (m *Manager) SetServerDomain(domain string) error {
+func (m *Manager) SetServerDomain(domain string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed {
-		return net.ErrClosed
-	}
-	plan, err := m.prepareBedrock(domain, m.state.Servers, true)
-	if err != nil {
-		return err
-	}
-	m.applyBedrock(plan)
 	m.domain = domain
-	return nil
 }
 
 func (s Server) valid(domain string) bool {
-	switch s.Edition {
-	case "", "java":
-		if s.ListenPort != 0 {
-			return false
-		}
-	case "bedrock":
-		if s.ListenPort < 1024 || s.SRV {
-			return false
-		}
-	default:
-		return false
-	}
 	return s.Name != "" && len([]rune(s.Name)) <= 48 && validLabel(s.Subdomain) && s.Subdomain != "admin" &&
 		len(s.Subdomain)+1+len(domain) <= 253 && s.Port != 0 &&
 		(validDNS(s.Address) || net.ParseIP(s.Address) != nil) &&
@@ -88,22 +65,18 @@ func (m *Manager) ResolveServer(domain, hostname string) (Server, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, ok := m.state.Servers[hostname]
-	return s, ok && !m.closed && domain != "" && domain == m.domain && s.Enabled && s.Edition != "bedrock" && hostname == s.Subdomain+"."+domain && s.valid(domain)
+	return s, ok && !m.closed && domain != "" && domain == m.domain && s.Enabled && hostname == s.Subdomain+"."+domain && s.valid(domain)
 }
 
 func (m *Manager) serversLocked() object {
 	rows := []Server{}
-	unavailable := []string{}
 	for _, host := range keys(m.state.Servers) {
 		s := m.state.Servers[host]
 		if m.domain != "" && host == s.Subdomain+"."+m.domain {
 			rows = append(rows, s)
-			if s.Edition == "bedrock" && s.Enabled && m.udp.listeners[s.ListenPort] == nil {
-				unavailable = append(unavailable, host)
-			}
 		}
 	}
-	return object{"domain": m.domain, "servers": rows, "bedrock_sessions": m.udpSessionsLocked(), "unavailable": unavailable}
+	return object{"domain": m.domain, "servers": rows}
 }
 
 func (m *Manager) changeServer(op string, in serverChange) (int, string) {
@@ -152,19 +125,12 @@ func (m *Manager) changeServer(op string, in serverChange) (int, string) {
 		next[host] = s
 		eventHost = host
 	}
-	plan, err := m.prepareBedrock(m.domain, next, false)
-	if err != nil {
-		log.Printf("management: %v", err)
-		return 409, "UDP port unavailable"
-	}
 	m.state.Servers = next
 	if err := m.saveLocked(); err != nil {
 		m.state.Servers = old
-		plan.abort()
 		log.Printf("management: %v", err)
 		return 500, "failed to persist server"
 	}
-	m.applyBedrock(plan)
 	m.logLocked(op + " " + eventHost)
 	return 200, "OK"
 }
