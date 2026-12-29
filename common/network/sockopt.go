@@ -42,21 +42,3 @@ func (o *keepAliveOptions) KeepAliveConfig() (c KeepAliveConfig) {
 	}
 	return
 }
-
-func ConvertLegacyOutboundOptions(inbound *InboundSocketOptions) *OutboundSocketOptions {
-	if inbound == nil {
-		return nil
-	}
-	return &OutboundSocketOptions{
-		keepAliveOptions: keepAliveOptions{
-			KeepAliveIdle:     inbound.KeepAliveIdle,
-			KeepAliveInterval: inbound.KeepAliveInterval,
-			KeepAliveCount:    inbound.KeepAliveCount,
-		},
-		Mark:          inbound.Mark,
-		SendThrough:   inbound.SendThrough,
-		TCPCongestion: inbound.TCPCongestion,
-		TCPFastOpen:   inbound.TCPFastOpen,
-		MultiPathTCP:  inbound.MultiPathTCP,
-	}
-}

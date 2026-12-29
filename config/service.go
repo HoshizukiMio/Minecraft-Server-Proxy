@@ -1,6 +1,11 @@
 package config
 
-import "github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
+)
 
 type Service struct {
 	Name          string
@@ -10,10 +15,25 @@ type Service struct {
 
 	EnableProxyProtocol bool                          `json:",omitempty"`
 	IPAccess            access                        `json:",omitempty"`
-	Minecraft           *MinecraftService             `json:",omitempty"`
-	TLSSniffing         *tlsSniffing                  `json:",omitempty"`
 	SocketOptions       *network.InboundSocketOptions `json:",omitempty"`
-	Outbound            proxyOptions                  `json:",omitempty"`
+}
+
+// Reject inline outbounds instead of silently routing their traffic as plain TCP.
+func (s *Service) UnmarshalJSON(data []byte) error {
+	type inbound Service
+	var v struct {
+		inbound
+		Minecraft, TLSSniffing json.RawMessage
+		Outbound               map[string]json.RawMessage
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	if v.Minecraft != nil || v.TLSSniffing != nil || len(v.Outbound) != 0 {
+		return fmt.Errorf("service %q: inline Minecraft, TLSSniffing and Outbound fields are unsupported; configure Router and Outbounds", v.Name)
+	}
+	*s = Service(v.inbound)
+	return nil
 }
 
 type access struct {
@@ -44,12 +64,6 @@ type onlineCount struct {
 	Online         int32
 	EnableMaxLimit bool
 	Sample         any `json:",omitempty"`
-}
-
-type tlsSniffing struct {
-	RejectNonTLS     bool
-	RejectIfNonMatch bool     `json:",omitempty"`
-	SNIAllowListTags []string `json:",omitempty"`
 }
 
 type proxyOptions struct {

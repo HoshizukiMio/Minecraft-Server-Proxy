@@ -58,7 +58,7 @@ def login(port, name="Alice"):
     return s
 
 
-def run(legacy):
+def run():
     with tempfile.TemporaryDirectory() as tmp, listener() as upstream, listener() as spare, listener() as admin:
         proxy_port, api_port = spare.getsockname()[1], admin.getsockname()[1]
         target_port = upstream.getsockname()[1]
@@ -66,13 +66,9 @@ def run(legacy):
         spare.close()
         service = dict(Name="entry", Listen=proxy_port)
         target = dict(TargetAddress=HOST, TargetPort=target_port, Minecraft=dict(IgnoreSRVRedirect=True))
-        cfg = dict(Services=[service])
-        if legacy:
-            service.update(target)
-        else:
-            cfg.update(Outbounds=[dict(Name="out", **target)],
-                       Router=dict(Rules=[dict(Type="always", Sniff=["minecraft"], Outbound="out")],
-                                   DefaultOutbound="RESET"))
+        cfg = dict(Services=[service], Outbounds=[dict(Name="out", **target)],
+                   Router=dict(Rules=[dict(Type="always", Sniff=["minecraft"], Outbound="out")],
+                               DefaultOutbound="RESET"))
         Path(tmp, "Minecraft-Server-Proxy.json").write_text(json.dumps(cfg))
         env = dict(os.environ, MSP_ADMIN_PASSWORD=PASSWORD, MSP_ADMIN_LISTEN=f"{HOST}:{api_port}",
                    MSP_ADMIN_STATE="state.json")
@@ -184,9 +180,8 @@ def run(legacy):
         finally:
             proc.terminate()
             proc.wait(timeout=6)
-        print("PASS", "legacy" if legacy else "router")
+        print("PASS router")
 
 
 if __name__ == "__main__":
-    run(False)
-    run(True)
+    run()

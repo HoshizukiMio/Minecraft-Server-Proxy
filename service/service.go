@@ -1,9 +1,8 @@
-// Modified to retain the legacy login buffer until injection completes.
+// Modified to send all incoming connections through the configured router.
 package service
 
 import (
 	"context"
-	"errors"
 	"net"
 	"net/netip"
 	"os"
@@ -17,20 +16,17 @@ import (
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/proxyprotocol"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/set"
 	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
-	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/protocol/minecraft"
 
 	"github.com/phuslu/log"
 )
 
 type Service struct {
-	tcpListener    *net.TCPListener
-	ctx            context.Context
-	router         adapter.Router
-	logger         *log.Logger
-	config         *config.Service
-	legacyOutbound adapter.Outbound
-	listenAddress  string
-	ipAccessLists  []set.StringSet
+	tcpListener   *net.TCPListener
+	router        adapter.Router
+	logger        *log.Logger
+	config        *config.Service
+	listenAddress string
+	ipAccessLists []set.StringSet
 
 	// TODO: udp service
 }
@@ -69,9 +65,8 @@ func (s *Service) listenLoop() {
 				SourceAddress:       netip.AddrPortFrom(common.MustOK(netip.AddrFromSlice(tcpAddress.IP)).Unmap(), uint16(tcpAddress.Port)),
 			}
 			metadata.GenerateID()
-			var bufConn *bufio.CachedConn
 			if s.config.EnableProxyProtocol {
-				bufConn = bufio.NewCachedConn(conn)
+				bufConn := bufio.NewCachedConn(conn)
 				netConn = bufConn
 				changed, err := proxyprotocol.HandleConnection(bufConn, metadata)
 				if err != nil {
@@ -86,57 +81,13 @@ func (s *Service) listenLoop() {
 			}
 			s.logger.Info().Str("id", metadata.ConnectionID).Str("service", s.config.Name).
 				Str("ip", ipString).Msg("New inbound connection")
-			if s.legacyOutbound != nil {
-				defer s.logger.Info().Str("id", metadata.ConnectionID).Str("service", s.config.Name).
-					Str("ip", ipString).Msg("Disconnected")
-				defer netConn.Close()
-				switch outbound := s.legacyOutbound.(type) {
-				case *minecraft.Outbound:
-					bufConn = bufio.NewCachedConn(netConn)
-					err = minecraft.SniffClientHandshake(bufConn, metadata)
-					defer bufConn.Release()
-					if err != nil {
-						s.logger.Warn().Str("id", metadata.ConnectionID).Str("service", s.config.Name).
-							Str("ip", ipString).Err(err).Msg("Error when reading Minecraft handshake")
-						return
-					}
-					err = outbound.InjectConnection(s.ctx, bufConn, metadata)
-					if err != nil {
-						s.logger.Info().Str("id", metadata.ConnectionID).Str("service", s.config.Name).
-							Str("player", metadata.Minecraft.PlayerName).Err(err).Msg("Handling Minecraft connection")
-					}
-				}
-			} else {
-				s.router.HandleConnection(netConn, metadata)
-			}
+			s.router.HandleConnection(netConn, metadata)
 		}()
 	}
 }
 
 func (s *Service) Start(ctx context.Context) error {
 	var err error
-	// handle legacy modes
-	if s.config.Minecraft != nil && s.config.TLSSniffing != nil {
-		return errors.New("Minecraft and TLSSniffing are mutually exclusive in legacy mode")
-	}
-	if s.config.Minecraft != nil {
-		s.legacyOutbound, err = minecraft.NewOutbound(s.logger, &config.Outbound{
-			Name:          "legacy-" + s.config.Name,
-			TargetAddress: s.config.TargetAddress,
-			TargetPort:    s.config.TargetPort,
-			Minecraft:     s.config.Minecraft,
-			SocketOptions: network.ConvertLegacyOutboundOptions(s.config.SocketOptions),
-		})
-		if err != nil {
-			return common.Cause("initialize legacy Minecraft outbound: ", err)
-		}
-		err = s.legacyOutbound.PostInitialize(s.router, s.router)
-		if err != nil {
-			return common.Cause("post initialize legacy Minecraft outbound: ", err)
-		}
-	}
-
-	// load legacy IP access control
 	if s.config.IPAccess.Mode != access.DefaultMode {
 		s.ipAccessLists, err = s.router.FindListsByTag(s.config.IPAccess.ListTags)
 		if err != nil {
@@ -158,7 +109,6 @@ func (s *Service) Start(ctx context.Context) error {
 		return common.Cause("start listening: ", err)
 	}
 	s.tcpListener = listener.(*net.TCPListener)
-	s.ctx = ctx
 	s.logger.Info().Str("service", s.config.Name).Msg("Listening on " + s.listenAddress)
 
 	go s.listenLoop()
@@ -172,7 +122,6 @@ func (s *Service) Reload(ctx context.Context, newConfig *config.Service) error {
 	s.Close()
 	s.listenAddress = ":" + strconv.Itoa(int(newConfig.Listen))
 	s.config = newConfig
-	s.legacyOutbound = nil
 	s.ipAccessLists = nil
 	return s.Start(ctx)
 }

@@ -2,29 +2,12 @@ package management
 
 import (
 	"embed"
-	"errors"
 	"io/fs"
 	"net/http"
-	"os"
 )
 
 //go:embed web/*
 var web embed.FS
-
-func adminEnv(key string) string {
-	if v, ok := os.LookupEnv("MSP_ADMIN_" + key); ok {
-		return v
-	}
-	return os.Getenv("ZB_ADMIN_" + key)
-}
-func preferNew(current, legacy string) string {
-	if _, err := os.Stat(current); errors.Is(err, os.ErrNotExist) {
-		if _, err = os.Stat(legacy); err == nil {
-			return legacy
-		}
-	}
-	return current
-}
 
 // ConfigPath is the only routing configuration used at startup and on reload.
 func ConfigPath() string { return "Minecraft-Server-Proxy.json" }

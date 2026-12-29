@@ -6,16 +6,17 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"time"
 )
 
 // Start returns the original context unchanged when management is disabled.
 func Start(ctx context.Context) (context.Context, func(), error) {
-	password := adminEnv("PASSWORD")
+	password := os.Getenv("MSP_ADMIN_PASSWORD")
 	if password == "" {
 		return ctx, func() {}, nil
 	}
-	address := adminEnv("LISTEN")
+	address := os.Getenv("MSP_ADMIN_LISTEN")
 	if address == "" {
 		address = "127.0.0.1:8080"
 	}
@@ -23,9 +24,9 @@ func Start(ctx context.Context) (context.Context, func(), error) {
 	if err != nil || !net.ParseIP(host).IsLoopback() {
 		return ctx, nil, errors.New("MSP_ADMIN_LISTEN requires a loopback IP and port")
 	}
-	path := adminEnv("STATE")
+	path := os.Getenv("MSP_ADMIN_STATE")
 	if path == "" {
-		path = preferNew("Minecraft-Server-Proxy-management.json", "ZBProxy-management.json")
+		path = "Minecraft-Server-Proxy-management.json"
 	}
 	ln, err := net.Listen("tcp", address)
 	if err != nil {

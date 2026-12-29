@@ -1,9 +1,9 @@
 package management
 
 import (
+	"context"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -26,7 +26,8 @@ func TestEmbeddedDashboard(t *testing.T) {
 	}
 }
 
-func TestConfigPathIgnoresLegacyFile(t *testing.T) {
+func useTempDir(t *testing.T) {
+	t.Helper()
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -39,6 +40,10 @@ func TestConfigPathIgnoresLegacyFile(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+func TestConfigPathIgnoresLegacyFile(t *testing.T) {
+	useTempDir(t)
 	if err := os.WriteFile("ZBProxy.json", []byte("invalid legacy config"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -47,27 +52,50 @@ func TestConfigPathIgnoresLegacyFile(t *testing.T) {
 	}
 }
 
-func TestLegacyManagementPreference(t *testing.T) {
-	dir := t.TempDir()
-	old, current := filepath.Join(dir, "old"), filepath.Join(dir, "new")
-	if preferNew(current, old) != current {
-		t.Fatal("wrong initial path")
+func TestIgnoreOldManagementSettings(t *testing.T) {
+	useTempDir(t)
+	for _, key := range []string{"MSP_ADMIN_PASSWORD", "MSP_ADMIN_LISTEN", "MSP_ADMIN_STATE"} {
+		// Restore the caller's environment at cleanup, testing absent rather than empty values.
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.WriteFile(old, nil, 0600); err != nil {
+	t.Setenv("ZB_ADMIN_PASSWORD", "ignored-test-password")
+	t.Setenv("ZB_ADMIN_LISTEN", "invalid-address")
+	t.Setenv("ZB_ADMIN_STATE", "ignored.json")
+	ctx := context.Background()
+	c, stop, err := Start(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if preferNew(current, old) != old {
-		t.Fatal("legacy config not found")
+	stop()
+	if FromContext(c) != nil {
+		t.Fatal("old password enabled management")
 	}
-	if err := os.WriteFile(current, nil, 0600); err != nil {
+
+	const old = "ZBProxy-management.json"
+	const sentinel = "invalid old state"
+	if err := os.WriteFile(old, []byte(sentinel), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if preferNew(current, old) != current {
-		t.Fatal("new config must have priority")
+	t.Setenv("MSP_ADMIN_PASSWORD", "current-test-password")
+	t.Setenv("MSP_ADMIN_LISTEN", "127.0.0.1:0")
+	for _, path := range []string{"ignored.json", ""} {
+		t.Setenv("ZB_ADMIN_STATE", path)
+		c, stop, err = Start(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stop()
+		if m := FromContext(c); m == nil || m.path != "Minecraft-Server-Proxy-management.json" {
+			t.Fatal("unexpected management state path")
+		}
+		if err := os.Remove("Minecraft-Server-Proxy-management.json"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	t.Setenv("ZB_ADMIN_LISTEN", "127.0.0.1:80")
-	t.Setenv("MSP_ADMIN_LISTEN", "127.0.0.1:81")
-	if adminEnv("LISTEN") != "127.0.0.1:81" {
-		t.Fatal("new env name must have priority")
+	if b, err := os.ReadFile(old); err != nil || string(b) != sentinel {
+		t.Fatal("old state was modified")
 	}
 }

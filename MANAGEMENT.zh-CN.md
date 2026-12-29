@@ -4,7 +4,7 @@
 
 ## 第一次运行
 
-1. 解压至独立、可写的目录。程序只读取 `Minecraft-Server-Proxy.json` 作为路由配置。如需沿用旧路由，请在启动前将 `ZBProxy.json` 另存为 `Minecraft-Server-Proxy.json`。不要和另一个实例共用数据文件或监听端口。
+1. 解压至独立、可写的目录。程序只读取 `Minecraft-Server-Proxy.json` 作为路由配置。不要和另一个实例共用数据文件或监听端口。
 2. Windows x64 双击 `start-managed.cmd`。Linux x86-64 解压 tar.gz 后进入目录，运行 `./start-managed.sh`。根据提示为本次启动设置一个至少 16 个字符的强密码，输入时不回显。每次用脚本启动时重新指定密码。
 3. 打开 [网页控制台](http://127.0.0.1:8080/) 并输入启动时设置的密码，API 使用同一地址的 /api/ 路径。若缺少 `Minecraft-Server-Proxy.json`，程序会生成默认 Hypixel 路由并在所有网卡监听游戏端口 25565。首次启用管理时，白名单关闭、全局人数不限。如需限制访问，请先在防火墙限制游戏端口，添加玩家并启用白名单后再开放。
 4. 在网页中查看会话、流量、名单、代理设置及事件日志，也可用下方 API 示例。结束运行时按 Ctrl+C。更改转发目标等常规路由请编辑 `Minecraft-Server-Proxy.json`。
@@ -40,7 +40,9 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 | MSP_ADMIN_LISTEN | 默认 127.0.0.1:8080，必须是回环 IP 和端口，例如 [::1]:8080。 |
 | MSP_ADMIN_STATE | 默认工作目录中的 Minecraft-Server-Proxy-management.json。需要对父目录有写权限，目录必须已存在。 |
 
-未指定 `MSP_ADMIN_STATE` 或旧版对应变量且默认状态文件不存在时，程序仍会沿用同目录的 `ZBProxy-management.json`。未指定 `MSP_ADMIN_*` 时会读取对应的 `ZB_ADMIN_*` 旧变量。上述环境变量仅在进程启动时读取。启动脚本会询问密码，服务部署请直接运行程序。管理接口使用本机 HTTP，未配置跨域访问和 TLS。需要远程管理时，可在管理电脑使用 `ssh -N -L 18080:127.0.0.1:8080 user@server`，访问本机 18080 端口。不要将管理端口直接暴露到公网。若使用容器，请注意回环地址属于容器自身。
+管理端只识别上表中的三个变量，在进程启动时读取。启用管理时，如果指定的状态文件不存在，程序会新建空名单和统计记录，白名单默认关闭。不会自动读取、迁移或删除旧文件。升级后请先核对访问控制。
+
+启动脚本会询问密码，服务部署请直接运行程序。管理接口使用本机 HTTP，未配置跨域访问和 TLS。需要远程管理时，可在管理电脑使用 `ssh -N -L 18080:127.0.0.1:8080 user@server`，访问本机 18080 端口。不要将管理端口直接暴露到公网。若使用容器，请注意回环地址属于容器自身。
 
 ## HTTP API
 
@@ -72,7 +74,7 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 ## 统计与策略边界
 
-- 适用于 ZBProxy 的 Minecraft 出站，包括旧版 Service.Minecraft。普通 TCP 透传和服务器列表查询不计入玩家流量。使用新路由时需要 minecraft 嗅探及 Minecraft 出站。原有访问控制先执行，管理黑名单优先于白名单。策略按玩家名忽略大小写，针对后续登录生效。要立即断开现有玩家，请另调 kick_player。
+- 在 `Router.Rules` 中启用 `minecraft` 嗅探并指向配置了 `Minecraft` 的出站。把 Minecraft 设置写在 `Services[]` 内会导致配置加载失败。普通 TCP 透传和服务器列表查询不计入玩家流量。原有访问控制先执行，管理黑名单优先于白名单。策略按玩家名忽略大小写，针对后续登录生效。要立即断开现有玩家，请另调 kick_player。
 - 会话从代理向目标发送登录数据成功开始，包含等待服务器验证的连接。UUID 由客户端提供，旧协议可能为空。无法据此证明正版账号身份。连接数按会话计，同名连接可能有多条。全局上限含等待拨号的预留名额，已有出站限制同时有效。
 - 流量为成功写入的应用层字节。上传含改写后发往上游的握手和登录包，下载为写回客户端的字节，不含 TCP/IP 包头和 PROXY Protocol 头。current_proxy_flow 为本次上下行之和，total_proxy_flow 含同名活跃与已结束会话。累计值不按月清零，不包含计费或配额逻辑。
 - 为实时计数，管理模式的 Minecraft 登录连接使用带计数的读写路径，失去原生 Linux splice 零拷贝优化。未开启管理时保持原转发路径。未进行大规模压测。
@@ -81,8 +83,8 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 ## 源码与验证
 
-源码包从根目录运行 `go build -o Minecraft-Server-Proxy.exe ./cmd/msp`（Linux 改为 `-o Minecraft-Server-Proxy`），本次构建使用 Go 1.24.0。管理代码位于 management/，接入点为 cmd/msp/main.go 和 protocol/minecraft/outbound.go。service/service.go 修正旧配置握手缓存提前释放。launch/ 中的启动脚本需放到对应可执行文件旁。
+源码包从根目录运行 `go build -o Minecraft-Server-Proxy.exe ./cmd/msp`（Linux 改为 `-o Minecraft-Server-Proxy`），本次构建使用 Go 1.24.0。管理代码位于 management/，接入点为 cmd/msp/main.go 和 protocol/minecraft/outbound.go。launch/ 中的启动脚本需放到对应可执行文件旁。
 
 - `go test ./management` 覆盖并发名额、快照、令牌鉴权、数据回滚及本机监听限制。
-- `python tests/management_e2e.py ./Minecraft-Server-Proxy.exe` 或 `python3 tests/management_e2e.py ./Minecraft-Server-Proxy` 在临时目录使用本机模拟客户端和上游，验证两种配置、会话管理、转发、逐字节计数、重启恢复。测试不需要连接公网 Minecraft 服务器。
+- `python tests/management_e2e.py ./Minecraft-Server-Proxy.exe` 或 `python3 tests/management_e2e.py ./Minecraft-Server-Proxy` 在临时目录使用本机模拟客户端和上游，验证路由、会话管理、转发、逐字节计数、重启恢复。测试不需要连接公网 Minecraft 服务器。
 - `go test ./...` 中上游的 TestSystemOutbound_DialContextWithSRV 依赖外部测试域名 dummy.launium.com，本次环境中原版与修改版均失败。可用 `go test -skip '^TestSystemOutbound_DialContextWithSRV$' ./...` 单独运行其余测试。
