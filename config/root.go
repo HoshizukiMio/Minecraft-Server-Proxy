@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/jsonx"
-	"github.com/layou233/zbproxy/v3/common/set"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/jsonx"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/set"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/phuslu/log"
@@ -182,10 +182,11 @@ func LoadConfigFromFile(ctx context.Context, filePath string, watch bool, logger
 				Lists: map[string]set.StringSet{},
 			}
 			var file *os.File
-			file, err = os.Create("ZBProxy.json")
+			file, err = os.Create(filePath)
 			if err != nil {
 				return nil, common.Cause("create config file: ", err)
 			}
+			defer file.Close()
 			encoder := json.NewEncoder(file)
 			encoder.SetEscapeHTML(false)
 			encoder.SetIndent("", "    ")

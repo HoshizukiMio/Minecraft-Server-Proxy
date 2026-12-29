@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
 )
 
 type RuleSourceIPVersion struct {

@@ -1,13 +1,13 @@
-# ZBProxy 3.1.0-management.1 使用说明
+# Minecraft-Server-Proxy 3.2.0 使用说明
 
-本地修改版，基于 [layou233/ZBProxy](https://github.com/layou233/ZBProxy/tree/5570a6aec577aefebe7704e1919732428111e5e7) 的 dev-next 提交 5570a6a。保留上游 Apache-2.0 许可证。管理功能用 Go 独立实现，接口设计参考 [Minecraft-Speed-Proxy WebAPI](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。未加入 MSP 的 C++ 代码。本包包含 HTTP API，管理网页需另行对接。
+本项目是 [layou233/ZBProxy](https://github.com/layou233/ZBProxy/tree/5570a6aec577aefebe7704e1919732428111e5e7) 的独立 fork，基于 dev-next 提交 5570a6a。保留上游 Apache-2.0 许可证。管理功能用 Go 独立实现，接口设计参考 [Minecraft-Speed-Proxy WebAPI](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。中文管理后台和 API 随 Go 程序一起启动。
 
 ## 第一次运行
 
 1. 解压至独立、可写的目录。已有新版 ZBProxy.json 可以先备份，再复制到程序旁边。不要和另一个实例共用数据文件或监听端口。
 2. Windows x64 双击 `start-managed.cmd`。Linux x86-64 解压 tar.gz 后进入目录，运行 `./start-managed.sh`。根据提示为本次启动设置一个至少 16 个字符的强密码，输入时不回显。每次用脚本启动时重新指定密码。
-3. 默认管理地址为 `http://127.0.0.1:8080/api/`。首次启动若无 ZBProxy.json，ZBProxy 会生成默认 Hypixel 路由并在所有网卡监听游戏端口 25565。首次启用管理时，白名单关闭、全局人数不限。如需限制访问，请先在防火墙限制游戏端口，添加玩家并启用白名单后再开放。
-4. 使用下面的命令登录并查看会话。结束运行时按 Ctrl+C。更改转发目标等常规路由仍使用 ZBProxy.json。
+3. 打开 [网页控制台](http://127.0.0.1:8080/) 并输入启动时设置的密码，API 使用同一地址的 /api/ 路径。首次启动若无配置文件，程序 会生成默认 Hypixel 路由并在所有网卡监听游戏端口 25565。首次启用管理时，白名单关闭、全局人数不限。如需限制访问，请先在防火墙限制游戏端口，添加玩家并启用白名单后再开放。
+4. 在网页中查看会话、流量、名单、代理设置及事件日志，也可用下方 API 示例。结束运行时按 Ctrl+C。更改转发目标等常规路由请编辑 Minecraft-Server-Proxy.json 或正在使用的旧版配置文件。
 
 ### PowerShell 示例
 
@@ -36,11 +36,11 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 
 | 环境变量 | 行为 |
 |---|---|
-| ZB_ADMIN_PASSWORD | 未设置或空时管理功能全部关闭，直接运行原程序即为此模式。设置后打开管理，去掉首尾空白后长度至少 16 字节。使用独立强密码，避免写入仓库或命令历史。 |
-| ZB_ADMIN_LISTEN | 默认 127.0.0.1:8080，必须是回环 IP 和端口，例如 [::1]:8080。 |
-| ZB_ADMIN_STATE | 默认工作目录中的 ZBProxy-management.json。需要对父目录有写权限，目录必须已存在。 |
+| MSP_ADMIN_PASSWORD | 未设置或空时管理功能全部关闭，直接运行程序且未设置对应变量时即为此模式。设置后打开管理，去掉首尾空白后长度至少 16 字节。使用独立强密码，避免写入仓库或命令历史。 |
+| MSP_ADMIN_LISTEN | 默认 127.0.0.1:8080，必须是回环 IP 和端口，例如 [::1]:8080。 |
+| MSP_ADMIN_STATE | 默认工作目录中的 Minecraft-Server-Proxy-management.json。需要对父目录有写权限，目录必须已存在。 |
 
-上述环境变量仅在进程启动时读取。启动脚本会询问密码，服务部署请直接运行程序。管理接口使用本机 HTTP，未配置跨域访问和 TLS。需要远程管理时，可在管理电脑使用 `ssh -N -L 18080:127.0.0.1:8080 user@server`，访问本机 18080 端口。不要将管理端口直接暴露到公网。若使用容器，请注意回环地址属于容器自身。
+若新配置或新状态文件不存在，程序会分别沿用同目录的 ZBProxy.json 或 ZBProxy-management.json，不自动搬移数据。未指定 MSP_ADMIN_* 时会读取对应的 ZB_ADMIN_* 旧变量。上述环境变量仅在进程启动时读取。启动脚本会询问密码，服务部署请直接运行程序。管理接口使用本机 HTTP，未配置跨域访问和 TLS。需要远程管理时，可在管理电脑使用 `ssh -N -L 18080:127.0.0.1:8080 user@server`，访问本机 18080 端口。不要将管理端口直接暴露到公网。若使用容器，请注意回环地址属于容器自身。
 
 ## HTTP API
 
@@ -77,12 +77,12 @@ Invoke-RestMethod -Uri "$base/get_whitelist" -Headers $headers
 - 流量为成功写入的应用层字节。上传含改写后发往上游的握手和登录包，下载为写回客户端的字节，不含 TCP/IP 包头和 PROXY Protocol 头。current_proxy_flow 为本次上下行之和，total_proxy_flow 含同名活跃与已结束会话。累计值不按月清零，不包含计费或配额逻辑。
 - 为实时计数，管理模式的 Minecraft 登录连接使用带计数的读写路径，失去原生 Linux splice 零拷贝优化。未开启管理时保持原转发路径。未进行大规模压测。
 - 策略变更立即写入独立状态文件，流量约每 15 秒保存一次，正常退出也保存。强制结束可能丢失最近一次快照之后的数据。每分钟采样在线人数，最多保存 7 天。minute、hour、day、week、month 分别按 60、3600、86400、604800、2592000 秒分组，取每组最高采样值及其时间，短连接可能不在采样中。文件包含玩家名，请限制读取权限，停机后备份。管理关闭时也不会执行此文件中的名单和人数限制。
-- 接口参考 MSP 的常用路径和字段，未验证第三方管理面板的完全兼容性。日志仅包含本模块事件，服务目标和 MOTD 沿用 ZBProxy 的多出站模型。浏览器前端请采用同源后端转发。
+- 接口参考 Minecraft-Speed-Proxy 的常用路径和字段，未验证第三方管理面板的完全兼容性。日志仅包含本模块事件，服务目标和 MOTD 沿用 ZBProxy 的多出站模型。浏览器只在当前标签页的 sessionStorage 保存登录令牌，请在公用电脑上主动退出。
 
 ## 源码与验证
 
-源码包从根目录运行 `go build -o zbproxy.exe ./cmd/zbproxy`（Linux 改为 `-o zbproxy`），本次构建使用 Go 1.24.0。管理代码位于 management/，接入点为 cmd/zbproxy/main.go 和 protocol/minecraft/outbound.go。service/service.go 修正旧配置握手缓存提前释放。launch/ 中的启动脚本需放到对应可执行文件旁。
+源码包从根目录运行 `go build -o Minecraft-Server-Proxy.exe ./cmd/msp`（Linux 改为 `-o Minecraft-Server-Proxy`），本次构建使用 Go 1.24.0。管理代码位于 management/，接入点为 cmd/msp/main.go 和 protocol/minecraft/outbound.go。service/service.go 修正旧配置握手缓存提前释放。launch/ 中的启动脚本需放到对应可执行文件旁。
 
 - `go test ./management` 覆盖并发名额、快照、令牌鉴权、数据回滚及本机监听限制。
-- `python tests/management_e2e.py ./zbproxy.exe` 或 `python3 tests/management_e2e.py ./zbproxy` 在临时目录使用本机模拟客户端和上游，验证两种配置、会话管理、转发、逐字节计数、重启恢复。测试不需要连接公网 Minecraft 服务器。
+- `python tests/management_e2e.py ./Minecraft-Server-Proxy.exe` 或 `python3 tests/management_e2e.py ./Minecraft-Server-Proxy` 在临时目录使用本机模拟客户端和上游，验证两种配置、会话管理、转发、逐字节计数、重启恢复。测试不需要连接公网 Minecraft 服务器。
 - `go test ./...` 中上游的 TestSystemOutbound_DialContextWithSRV 依赖外部测试域名 dummy.launium.com，本次环境中原版与修改版均失败。可用 `go test -skip '^TestSystemOutbound_DialContextWithSRV$' ./...` 单独运行其余测试。

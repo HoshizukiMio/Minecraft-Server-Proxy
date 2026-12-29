@@ -7,9 +7,9 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/buf"
-	"github.com/layou233/zbproxy/v3/common/bufio"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/buf"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/bufio"
 )
 
 func readHeader2(conn *bufio.CachedConn) (*Header, error) {

@@ -1,16 +1,16 @@
-package zbproxy
+package msp
 
 import (
 	"context"
 	"errors"
 	"time"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/config"
-	"github.com/layou233/zbproxy/v3/protocol"
-	"github.com/layou233/zbproxy/v3/route"
-	"github.com/layou233/zbproxy/v3/service"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/protocol"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/route"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/service"
 
 	"github.com/phuslu/log"
 )
@@ -67,7 +67,7 @@ func NewInstance(ctx context.Context, options Options) (*Instance, error) {
 				newConfig.SetUpdateHandler(instance.UpdateConfig)
 			}
 		} else {
-			return nil, errors.New("no config provided for ZBProxy")
+			return nil, errors.New("no config provided for Minecraft-Server-Proxy")
 		}
 	}
 	instance.logger.Level = instance.config.Log.Level
@@ -130,7 +130,7 @@ func (i *Instance) Start() error {
 		i.serviceMap[serviceConfig.Name] = newService
 	}
 
-	i.logger.Info().Str("duration", time.Now().Sub(startTime).String()).Msg("ZBProxy started")
+	i.logger.Info().Str("duration", time.Now().Sub(startTime).String()).Msg("Minecraft-Server-Proxy started")
 	return nil
 }
 

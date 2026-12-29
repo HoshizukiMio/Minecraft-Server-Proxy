@@ -4,8 +4,8 @@ import (
 	"context"
 	"net"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/common/bufio"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/bufio"
 )
 
 type rejectOutbound struct{}

@@ -3,7 +3,7 @@ package config
 import (
 	"encoding/json"
 
-	"github.com/layou233/zbproxy/v3/common/jsonx"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/jsonx"
 )
 
 type _RuleParameterListableString struct {

@@ -9,13 +9,13 @@ import (
 	"os"
 	"sync"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/network"
-	"github.com/layou233/zbproxy/v3/common/network/socks"
-	"github.com/layou233/zbproxy/v3/common/proxyprotocol"
-	"github.com/layou233/zbproxy/v3/config"
-	"github.com/layou233/zbproxy/v3/protocol/minecraft"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network/socks"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/proxyprotocol"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/protocol/minecraft"
 
 	"github.com/phuslu/log"
 )

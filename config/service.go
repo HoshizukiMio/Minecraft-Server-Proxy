@@ -1,6 +1,6 @@
 package config
 
-import "github.com/layou233/zbproxy/v3/common/network"
+import "github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
 
 type Service struct {
 	Name          string

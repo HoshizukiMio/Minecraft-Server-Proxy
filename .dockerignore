@@ -1,0 +1,7 @@
+.git
+**/*.json
+**/*.env
+**/*.exe
+.zb-state-*
+bin
+Minecraft-Server-Proxy

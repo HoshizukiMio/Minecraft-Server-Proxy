@@ -8,7 +8,7 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/layou233/zbproxy/v3/common/rw"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/rw"
 )
 
 const (

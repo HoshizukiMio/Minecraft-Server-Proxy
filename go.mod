@@ -1,4 +1,4 @@
-module github.com/layou233/zbproxy/v3
+module github.com/HoshizukiMio/Minecraft-Server-Proxy/v3
 
 go 1.20
 

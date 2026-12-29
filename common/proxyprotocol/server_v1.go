@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/bufio"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/bufio"
 )
 
 var (

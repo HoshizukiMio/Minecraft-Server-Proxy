@@ -3,7 +3,7 @@ package adapter
 import (
 	"net"
 
-	"github.com/layou233/zbproxy/v3/common/set"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/set"
 )
 
 type Router interface {

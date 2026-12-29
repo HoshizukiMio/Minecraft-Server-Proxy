@@ -1,5 +1,5 @@
 // Package proxyprotocol partially implements PROXY protocol proposed by HAProxy,
-// aiming at high-performance integration with the rest of ZBProxy.
+// aiming at high-performance integration with the rest of Minecraft-Server-Proxy.
 // The full protocol specification can be found at https://www.haproxy.org/download/1.8/doc/proxy-protocol.txt
 package proxyprotocol
 

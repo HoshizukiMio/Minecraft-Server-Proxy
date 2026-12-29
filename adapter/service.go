@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	"github.com/layou233/zbproxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
 )
 
 type Service interface {

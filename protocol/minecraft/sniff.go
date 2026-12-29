@@ -5,11 +5,11 @@ import (
 	"io"
 	"time"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/buf"
-	"github.com/layou233/zbproxy/v3/common/bufio"
-	"github.com/layou233/zbproxy/v3/common/mcprotocol"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/buf"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/bufio"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/mcprotocol"
 )
 
 var ErrBadPacket = errors.New("bad Minecraft handshake packet")

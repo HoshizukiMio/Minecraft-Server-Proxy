@@ -3,10 +3,10 @@ package route
 import (
 	"encoding/json"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/set"
-	"github.com/layou233/zbproxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/set"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
 
 	"github.com/phuslu/log"
 )

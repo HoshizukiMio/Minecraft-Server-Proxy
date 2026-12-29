@@ -1,0 +1,151 @@
+"""Run with python tests/panel.py BINARY [SCREENSHOT_DIR]. Requires Playwright and Chromium."""
+import json
+import math
+import os
+from pathlib import Path
+import random
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from playwright.sync_api import sync_playwright, expect
+from management_e2e import listener, login, HOST, BINARY
+
+shots = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+if shots:
+    shots.mkdir(exist_ok=True,parents=True)
+
+
+def sample_data():
+    rng = random.Random(20)
+    now = int(time.time())
+    totals = {name.lower(): dict(upload_bytes=rng.randint(10**7, 10**8), download_bytes=rng.randint(10**8, 10**9))
+              for name in ('Aster','Ren','Cobalt','Lantern','Rain','Nova','Mochi','Snow','Kiri','Moss')}
+    history = [dict(timestamp=now-86400+i*60,online_users=max(0,int(
+        8+5*math.cos(.007*i)+2*math.sin(.016*i)+rng.uniform(-.18,.18)))) for i in range(1440)]
+    return dict(version=1,policy=dict(max_users=40,whitelist={},blacklist={},user_proxies={}),
+                traffic=totals,history=history)
+
+
+def test():
+    with tempfile.TemporaryDirectory() as tmp, listener() as upstream, listener() as proxy, listener() as admin:
+        p, a = proxy.getsockname()[1], admin.getsockname()[1]
+        proxy.close()
+        admin.close()
+        config = dict(Services=[dict(Name='Local',Listen=p,TargetAddress=HOST,TargetPort=upstream.getsockname()[1],
+                                     Minecraft=dict(IgnoreSRVRedirect=True))])
+        Path(tmp,'ZBProxy.json').write_text(json.dumps(config))
+        Path(tmp,'ZBProxy-management.json').write_text(json.dumps(sample_data()))
+        key = secrets.token_hex(24)
+        proc = subprocess.Popen([BINARY], cwd=tmp,env=dict(os.environ,MSP_ADMIN_PASSWORD=key, MSP_ADMIN_LISTEN=f'{HOST}:{a}'))
+        sessions = []
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv('CHROME') or None)
+                page = browser.new_page(viewport=dict(width=1440,height=960),color_scheme='light')
+                errors=[]
+                page.on('pageerror',lambda e:(print(e),errors.append(str(e))))
+                page.goto(f'http://{HOST}:{a}')
+                def shot(label):
+                    if shots:
+                        page.screenshot(path=str(shots/(label+'.png')),full_page=True)
+                def click(sel):
+                    page.locator(sel).first.click(timeout=4000)
+                def action(k):
+                    click(f'[data-action="{k}"]')
+                def wait(sel):
+                    page.locator(sel).first.wait_for(timeout=4500)
+                def visit(tab):
+                    print('visit',tab)
+                    click(f'nav a[href="#{tab}"]')
+                    try:
+                        wait('#content .card')
+                    except Exception:
+                        print(page.url,page.locator('body').inner_text()[:600])
+                        raise
+                def save():
+                    click('#submit')
+                    expect(page.locator('dialog')).not_to_be_visible()
+                shot('signin')
+                page.fill('#password','wrong')
+                click('#signin .primary')
+                expect(page.locator('#error')).not_to_be_empty()
+                for name in ['Mochi','Aster','Kiri','Cobalt']:
+                    s = login(p,name)
+                    r = upstream.accept()[0]
+                    r.settimeout(3)
+                    assert r.recv(512)
+                    r.sendall(b'm'*1024)
+                    sessions.extend([r,s])
+                page.fill('#password',key)
+                click('#signin .primary')
+                wait('#chart')
+                expect(page.locator('tbody tr')).to_have_count(4)
+                shot('overview')
+                click('#shell .theme')
+                page.wait_for_timeout(2900)
+                shot('dark')
+                page.set_viewport_size(dict(width=390,height=844))
+                shot('mobile')
+                for name in ['traffic','access','settings','logs','players','overview']:
+                    visit(name)
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name
+                page.set_viewport_size(dict(width=1440,height=960))
+                visit('players')
+                action('detail')
+                click('#submit')
+                action('kick')
+                save()
+                expect(page.locator('#results tr td:first-child')).to_have_count(3)
+                action('route')
+                page.fill('[name=username]','TestUser')
+                page.fill('[name=proxy_address]','example.org')
+                save()
+                wait('[data-action=unroute]')
+                action('unroute')
+                save()
+                visit('access')
+                for k in ['white','black']:
+                    action('add_'+k)
+                    page.fill('[name=username]','TestName')
+                    save()
+                    wait('[data-action=remove_'+k+']')
+                    action('remove_'+k)
+                    save()
+                    expect(page.locator('[data-action=remove_'+k+']')).to_have_count(0)
+                action('switch')
+                save()
+                expect(page.locator('[data-action=switch]')).to_have_text('关闭白名单')
+                visit('settings')
+                action('limit')
+                page.fill('[name=max_users]','15')
+                save()
+                expect(page.locator('#content h1')).to_have_text('15 人')
+                action('motd')
+                page.fill('textarea','{"description":{"text":"<b>Test</b>"}}')
+                save()
+                wait('code')
+                expect(page.locator('code b')).to_have_count(0)
+                action('reset')
+                save()
+                visit('traffic')
+                page.fill('.search','mochi')
+                expect(page.locator('#results tbody tr')).to_have_count(1)
+                page.reload()
+                wait('.search')
+                click('#logout')
+                wait('#signin')
+                assert not errors,errors
+                print('PASS browser')
+                browser.close()
+        finally:
+            for s in sessions:
+                s.close()
+            proc.terminate()
+            proc.wait(timeout=6)
+
+
+if __name__=='__main__':
+    test()

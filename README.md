@@ -1,74 +1,67 @@
-# ZBProxy
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Flayou233%2FZBProxy.svg?type=small)](https://app.fossa.com/projects/git%2Bgithub.com%2Flayou233%2FZBProxy?ref=badge_small)
-[![Go Reference](https://pkg.go.dev/badge/github.com/layou233/zbproxy/v3.svg)](https://pkg.go.dev/github.com/layou233/zbproxy/v3)
-[![Go Report Card](https://goreportcard.com/badge/github.com/layou233/zbproxy/v3)](https://goreportcard.com/report/github.com/layou233/zbproxy/v3)  
+# Minecraft-Server-Proxy
 
-**English** | [**简体中文**](README_cn.md)
+Minecraft Java 版 TCP 代理，内置中文网页控制台和 HTTP API。基于 [layou233/ZBProxy](https://github.com/layou233/ZBProxy) 的 `dev-next` 分支开发，保留多入口、多出站、规则路由、地址重写和 SOCKS 上游支持。
 
-🚀 A simple, fast, high performance multipurpose TCP relay, primarily developed for building Hypixel reverse proxies.
+[启动与配置](MANAGEMENT.zh-CN.md) · [HTTP API](MANAGEMENT.zh-CN.md#http-api) · [上游项目](https://github.com/layou233/ZBProxy) · [Apache-2.0](LICENSE)
 
-## Feature Highlights
+![控制台深色主题截图，使用本地模拟数据](docs/overview.png)
 
- - [x] ☝ One click to go
- - [x] 📋 Highly customizable configuration
- - [x] 🔌 TCP zero-copy relay on Linux with `splice(2)`, and 2 more relay modes
- - [x] 👮 Whitelist/Blacklist for IP and Minecraft player name (Access Control)
- - [x] 🔄 Configuration hot reload for lists and Minecraft MOTD
- - [x] 📦 Tailored high performance and lightweight Minecraft network protocol framework
- - [x] 💻 Clean and colorful log outputs, easy to track every connection
- - [x] 🔮 Multiple platforms and architectures
- - And more...
+截图来自本地模拟环境。[登录页面](docs/signin.png) · [白霜主题](docs/light.png) · [手机布局](docs/mobile.png)
 
-#### **[Join Official Telegram Group](https://t.me/launium)**  
-#### **[Document (W.I.P)](https://launium.com/doc/ZBProxy)**
+## 控制台
 
-## What can it do?
-In many situations you can use Nginx ```proxy_pass``` to easy relay your Minecraft data.  
-The complete code is as follows:
+| 页面 | 可用功能 |
+|---|---|
+| 运行概览 | 查看在线会话、运行时长、上下行流量和近 1 小时、24 小时或 7 天的在线趋势 |
+| 玩家管理 | 搜索会话、查看客户端 UUID 和来源地址、断开连接、分配玩家专属线路 |
+| 流量统计 | 查询累计上下行字节，按上传、下载或总流量排序 |
+| 访问控制 | 增删黑白名单，切换白名单验证 |
+| 代理设置 | 修改全局人数上限、专属线路和服务器列表 MOTD |
+| 事件日志 | 查看近期登录、断开和管理操作 |
 
+控制台使用 Go embed 打包，浏览器直接访问同一进程。前端无需单独部署，无 CDN、Node.js 或数据库依赖。支持白霜、深海和跟随系统三种主题选择。
+
+## 从源码运行
+
+安装 Go 1.20 或更高版本，在仓库根目录运行。启动脚本将询问本次管理密码，请使用至少 16 个字符的独立强密码。
+
+**Windows PowerShell**
+
+```powershell
+go build -trimpath -o launch/Minecraft-Server-Proxy.exe ./cmd/msp
+.\launch\start-managed.cmd
 ```
-stream {
-    server {
-        listen 25565;
-        proxy_pass TARGET_SERVER_ADDRESS;
-    }
-}
-```
-But start from 2020, Hypixel set up an authentication of the player login address.  
-If you do not log in from their official address as known as ```mc.hypixel.net:25565```, you will not be able to join the game.  
-The original method is to cheat the server by modifying the ```hosts``` file.  
-But that\'s too complicated for people who don\'t know the principle.  
-We studied its working principle, and successfully bypassed the detection by modifying the data sent by client at the technical level.  
-The product of the research is what you see now as ZBProxy.  
-For players, just enter the address of your proxy server, you can join the game **directly** as usual.
 
-### Is it safe?
-There is no need to worry about privacy at all, because the connection to any Minecraft server which requires online verification is fully **encrypted**.  
-Our code is completely open source, so you can freely check whether there is a backdoor.
+**Linux / macOS**
 
-## How to use it?
-1. Download the compiled executable file at [Actions page](https://github.com/layou233/ZBProxy/actions "Actions"). Login required.  
-2. Run it, and your relay service is now established!  
-For Linux system, you may need to give permissions to the executable file in order to solve problems that cannot run or run blocked. Just enter the following command:
 ```bash
-chmod +x PATH_TO_THE_FILE
+go build -trimpath -o launch/Minecraft-Server-Proxy ./cmd/msp
+bash launch/start-managed.sh
 ```
-3. Ensure the port **25565** is fully open on the server.
-4. Enter your proxy server IP into your Minecraft client, and join it for game!  
-    (Since the listening port is **25565**, you don\'t need to input the port number in the client, and the client will complete it automatically)  
 
-Since ZBProxy 3.0, users are allowed to set the listening port and forwarding destination through the automatically generated JSON configuration file, including choosing whether to enable the hostname rewriting function and a series of surprise functions.  
-At the first startup, **a JSON configuration file** is **automatically generated**, which contains a preset Hypixel forwarding configuration, so users can still build forwarding services in only one step like old versions, but reasonable use of the configuration file can help users explore more possibilities of ZBProxy. Including but not limited to quickly setting up an ordinary and efficient reverse proxy.  
-If you are just new in here, you can view the **[ZBProxy Document](https://launium.com/doc/ZBProxy)** to learn about how to unlock the power of ZBProxy through configuration.
+打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/) 登录。启动脚本使用自身所在目录存放配置和管理状态。没有配置文件时，会创建默认 Hypixel 路由，在所有网卡监听游戏端口 25565。初始白名单关闭，请在开放端口前配置访问控制。
 
-## Are there any other ways to improve my games?
-Generally speaking, Linux-based operating environments have more room for optimization.  
-ZBProxy supports **Zero Copy** technology on Linux, which can *reduce memory usage **by one time**, save **a lot of** CPU processing, and reduce **network latency***. When users set `Flow` to `auto` or `linux-zerocopy` on their `Service` configuration, this technology will be automatically adopted in due course.  
-If you are running ZBProxy on a Linux-based system, you can go to **[ZBProxy Document](https://launium.com/doc/ZBProxy)** to view **tips for optimizing network settings**.
+部署到远程主机时，管理端只允许回环监听。在本机运行 `ssh -N -L 18080:127.0.0.1:8080 user@server`，再打开 [本机转发地址](http://127.0.0.1:18080/)。
 
-## Thanks
-[![JetBrains logo.](https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg)](https://jb.gg/OpenSource)  
-Developed using JetBrains IDEs.
+## 配置与迁移
 
-## License
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Flayou233%2FZBProxy.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Flayou233%2FZBProxy?ref=badge_large)
+- 直接运行可执行文件时，通过 `MSP_ADMIN_PASSWORD` 启用管理。未设置管理密码时只运行代理，管理端名单、上限和统计均不生效。
+- 监听地址使用 `MSP_ADMIN_LISTEN`，默认 `127.0.0.1:8080`。管理状态路径使用 `MSP_ADMIN_STATE`，默认 `Minecraft-Server-Proxy-management.json`。
+- 游戏路由配置为 `Minecraft-Server-Proxy.json`。兼容旧文件名 `ZBProxy.json`、`ZBProxy-management.json` 和 `ZB_ADMIN_*` 环境变量。新旧配置同时存在时优先读取新名称。
+- 玩家名和 UUID 来自客户端。在线人数按已建立的代理会话统计，不能用于确认账号身份。开启实时统计后，Minecraft 登录会话改用带计数的转发路径，无法同时使用 Linux splice 零拷贝。
+
+## 开发与测试
+
+```bash
+go test ./management
+go vet ./...
+go build -o Minecraft-Server-Proxy ./cmd/msp
+python3 tests/management_e2e.py ./Minecraft-Server-Proxy
+python3 tests/panel.py ./Minecraft-Server-Proxy
+```
+
+前端源码位于 [management/web](management/web)。编辑后重新构建 Go 可执行文件即可。网页测试需要 Python Playwright 及 Chromium，也可通过 CHROME 指定浏览器路径。测试生成临时配置，采用本机模拟连接，不需要登录游戏。上游完整测试包含依赖公共 DNS 的用例，详见[测试说明](MANAGEMENT.zh-CN.md#源码与验证)。
+
+## 致谢与许可
+
+本项目为 [ZBProxy](https://github.com/layou233/ZBProxy) 的独立 fork，沿用 [Apache License 2.0](LICENSE)。玩家管理功能在 Go 中独立实现，接口设计参考 [Minecraft-Speed-Proxy](https://github.com/AllesUgo/Minecraft-Speed-Proxy/blob/master/WebAPI.md)。本项目与 Mojang、Microsoft 和 Hypixel 无隶属关系。

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/version"
 )
 
 type object map[string]any
@@ -30,7 +32,7 @@ type API struct {
 
 func NewAPI(m *Manager, password string) (*API, error) {
 	if len(strings.TrimSpace(password)) < 16 {
-		return nil, errors.New("ZB_ADMIN_PASSWORD requires at least 16 bytes")
+		return nil, errors.New("MSP_ADMIN_PASSWORD requires at least 16 bytes")
 	}
 	return &API{manager: m, password: sha256.Sum256([]byte(password)), tokens: map[string]int64{}}, nil
 }
@@ -237,7 +239,7 @@ func (m *Manager) query(op string) object {
 	case "get_logs":
 		return object{"logs": append([]event{}, m.events...)}
 	case "get_start_time":
-		return object{"start_time": m.start, "now_time": time.Now().Unix()}
+		return object{"start_time": m.start, "now_time": time.Now().Unix(), "version": version.Version}
 	case "get_user_proxies":
 		rows := []object{}
 		for _, name := range keys(p.Targets) {

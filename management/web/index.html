@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090d1f" />
+    <title>Minecraft-Server-Proxy · 管理控制台</title>
+    <link rel="icon" href="/cube.svg" />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/panel.css" />
+    <script src="/sky.js" defer></script>
+    <script src="/app.js" defer></script>
+    <script src="/controls.js" defer></script>
+  </head>
+  <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <section id="gate">
+      <button class="icon theme" aria-label="切换主题"></button>
+      <form id="signin" class="glass">
+        <img src="/cube.svg" width="72" height="74" alt="" />
+        <h1>Minecraft-Server-Proxy</h1>
+        <p>服务器管理控制台</p>
+        <label for="password">管理密码</label>
+        <div class="field">
+          <i data-i="lock"></i
+          ><input
+            id="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            placeholder="请输入管理密码"
+          /><button type="button" class="bare" id="reveal" aria-label="显示密码" data-i="eye"></button>
+        </div>
+        <div role="alert" id="error"></div>
+        <button class="primary wide">登录控制台 <i data-i="right"></i></button>
+      </form>
+    </section>
+    <div id="shell" hidden>
+      <header class="glass">
+        <a class="brand" href="#overview"
+          ><img src="/cube.svg" width="38" height="40" alt="" />Minecraft-Server-Proxy</a
+        >
+        <nav></nav>
+        <div class="tools">
+          <button class="icon theme" aria-label="切换主题"></button>
+          <button id="logout" class="icon" data-i="exit" aria-label="退出登录" title="退出登录"></button>
+        </div>
+      </header>
+      <main>
+        <div class="heading">
+          <div>
+            <h1 id="title"></h1>
+            <span id="live" role="status"></span>
+          </div>
+          <div class="tools">
+            <small id="last"></small
+            ><button
+              class="icon"
+              data-i="refresh"
+              id="reload"
+              aria-label="刷新数据"
+              title="刷新数据"
+            ></button>
+          </div>
+        </div>
+        <div id="warning" role="alert" hidden></div>
+        <div id="content"></div>
+      </main>
+      <footer>Minecraft-Server-Proxy <span id="version"></span> · 基于 ZBProxy</footer>
+    </div>
+    <dialog>
+      <form id="editor">
+        <div class="row">
+          <h2></h2>
+          <button type="button" id="cancel" class="bare" aria-label="关闭" data-i="close"></button>
+        </div>
+        <div id="fields"></div>
+        <p id="invalid" role="alert"></p>
+        <div class="actions">
+          <button type="button" id="back">取消</button><button id="submit" class="primary">确认</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+  </body>
+</html>

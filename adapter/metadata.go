@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/layou233/zbproxy/v3/common/console/color"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/console/color"
 
 	"github.com/zhangyunhao116/fastrand"
 )

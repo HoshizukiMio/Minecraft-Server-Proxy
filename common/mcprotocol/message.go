@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/layou233/zbproxy/v3/common/buf"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/buf"
 )
 
 // Modified from https://github.com/Tnze/go-mc/blob/master/chat/message.go

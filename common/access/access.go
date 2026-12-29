@@ -3,7 +3,7 @@ package access
 import (
 	"errors"
 
-	"github.com/layou233/zbproxy/v3/common/set"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/set"
 )
 
 var ErrRejected = errors.New("interrupted by access control")

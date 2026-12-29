@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"sync/atomic"
 
-	"github.com/layou233/zbproxy/v3/config"
-	"github.com/layou233/zbproxy/v3/version"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/version"
 )
 
 type motdObject struct {
@@ -40,7 +40,7 @@ func generateMOTD(protocolVersion uint, s *config.Outbound, onlineCount *atomic.
 			Name     string `json:"name"`
 			Protocol uint   `json:"protocol"`
 		}{
-			Name:     "ZBProxy " + version.Version,
+			Name:     "Minecraft-Server-Proxy " + version.Version,
 			Protocol: protocolVersion,
 		},
 		Players: struct {

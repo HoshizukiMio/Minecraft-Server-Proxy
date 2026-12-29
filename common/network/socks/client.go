@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/layou233/zbproxy/v3/common/network"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
 )
 
 type Client struct {

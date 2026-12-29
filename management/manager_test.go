@@ -145,20 +145,20 @@ func TestHTTP(t *testing.T) {
 	call("GET", "get_traffic", "", 401)
 }
 func TestOptIn(t *testing.T) {
-	t.Setenv("ZB_ADMIN_PASSWORD", "")
+	t.Setenv("MSP_ADMIN_PASSWORD", "")
 	ctx := context.Background()
 	c, stop, err := Start(ctx)
 	if err != nil || FromContext(c) != nil {
 		t.Fatal("unexpected enablement")
 	}
 	stop()
-	t.Setenv("ZB_ADMIN_PASSWORD", "this-is-a-test-password")
-	t.Setenv("ZB_ADMIN_LISTEN", "0.0.0.0:0")
+	t.Setenv("MSP_ADMIN_PASSWORD", "this-is-a-test-password")
+	t.Setenv("MSP_ADMIN_LISTEN", "0.0.0.0:0")
 	if _, _, err := Start(ctx); err == nil {
 		t.Fatal("public listener accepted")
 	}
-	t.Setenv("ZB_ADMIN_LISTEN", "127.0.0.1:0")
-	t.Setenv("ZB_ADMIN_STATE", filepath.Join(t.TempDir(), "state.json"))
+	t.Setenv("MSP_ADMIN_LISTEN", "127.0.0.1:0")
+	t.Setenv("MSP_ADMIN_STATE", filepath.Join(t.TempDir(), "state.json"))
 	c, stop, err = Start(ctx)
 	if err != nil || FromContext(c) == nil {
 		t.Fatal(err)

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net"
 
-	"github.com/layou233/zbproxy/v3/common/bufio"
-	"github.com/layou233/zbproxy/v3/common/network"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/bufio"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
 )
 
 type Outbound interface {

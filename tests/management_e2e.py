@@ -1,4 +1,4 @@
-"""Local integration test: python tests/management_e2e.py /path/to/zbproxy"""
+"""Local integration test: python tests/management_e2e.py /path/to/Minecraft-Server-Proxy"""
 import http.client
 import json
 import os
@@ -73,9 +73,9 @@ def run(legacy):
             cfg.update(Outbounds=[dict(Name="out", **target)],
                        Router=dict(Rules=[dict(Type="always", Sniff=["minecraft"], Outbound="out")],
                                    DefaultOutbound="RESET"))
-        Path(tmp, "ZBProxy.json").write_text(json.dumps(cfg))
-        env = dict(os.environ, ZB_ADMIN_PASSWORD=PASSWORD, ZB_ADMIN_LISTEN=f"{HOST}:{api_port}",
-                   ZB_ADMIN_STATE="state.json")
+        Path(tmp, "Minecraft-Server-Proxy.json").write_text(json.dumps(cfg))
+        env = dict(os.environ, MSP_ADMIN_PASSWORD=PASSWORD, MSP_ADMIN_LISTEN=f"{HOST}:{api_port}",
+                   MSP_ADMIN_STATE="state.json")
         token = ""
 
         def api(op, body=None, status=200):

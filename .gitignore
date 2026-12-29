@@ -3,3 +3,10 @@
 ZBProxy.json
 ZBProxy-management.json
 .zb-state-*
+
+Minecraft-Server-Proxy*.json
+/bin/
+/Minecraft-Server-Proxy
+*.exe
+*.env
+__pycache__/

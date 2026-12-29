@@ -11,11 +11,11 @@ import (
 
 func printErr(err error) {
 	log.Printf("Error to check for update, caution: %v.", err.Error())
-	log.Println(`You can check it yourself at https://github.com/layou233/ZBProxy/releases`)
+	log.Println(`You can check it yourself at https://github.com/HoshizukiMio/Minecraft-Server-Proxy/releases`)
 }
 
 func CheckUpdate() {
-	resp, err := http.Get(`https://cdn.jsdelivr.net/gh/layou233/ZBProxy@master/version/version.go`)
+	resp, err := http.Get(`https://cdn.jsdelivr.net/gh/HoshizukiMio/Minecraft-Server-Proxy@dev-next/version/version.go`)
 	if err != nil {
 		printErr(err)
 		return
@@ -27,9 +27,9 @@ func CheckUpdate() {
 		return
 	}
 	if strings.Contains(string(body), Version) {
-		fmt.Println("Your ZBProxy is up-to-date. Have fun!")
+		fmt.Println("Your Minecraft-Server-Proxy is up-to-date. Have fun!")
 	} else {
-		fmt.Println("Your ZBProxy is out of date! Check for the latest version at https://github.com/layou233/ZBProxy/releases")
+		fmt.Println("Your Minecraft-Server-Proxy is out of date! Check for the latest version at https://github.com/HoshizukiMio/Minecraft-Server-Proxy/releases")
 	}
 }
 */

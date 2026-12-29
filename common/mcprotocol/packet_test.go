@@ -5,7 +5,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/layou233/zbproxy/v3/common/buf"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/buf"
 
 	mcnet "github.com/Tnze/go-mc/net"
 	"github.com/Tnze/go-mc/net/packet"

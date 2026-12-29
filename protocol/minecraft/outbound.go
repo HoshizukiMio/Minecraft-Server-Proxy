@@ -15,19 +15,19 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/layou233/zbproxy/v3/adapter"
-	"github.com/layou233/zbproxy/v3/common"
-	"github.com/layou233/zbproxy/v3/common/access"
-	"github.com/layou233/zbproxy/v3/common/buf"
-	"github.com/layou233/zbproxy/v3/common/bufio"
-	"github.com/layou233/zbproxy/v3/common/mcprotocol"
-	"github.com/layou233/zbproxy/v3/common/network"
-	"github.com/layou233/zbproxy/v3/common/network/socks"
-	"github.com/layou233/zbproxy/v3/common/proxyprotocol"
-	"github.com/layou233/zbproxy/v3/common/set"
-	"github.com/layou233/zbproxy/v3/config"
-	"github.com/layou233/zbproxy/v3/management"
-	"github.com/layou233/zbproxy/v3/version"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/adapter"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/access"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/buf"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/bufio"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/mcprotocol"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/network/socks"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/proxyprotocol"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/common/set"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/config"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/management"
+	"github.com/HoshizukiMio/Minecraft-Server-Proxy/v3/version"
 
 	"github.com/phuslu/log"
 	"github.com/zhangyunhao116/fastrand"
@@ -90,7 +90,7 @@ func (o *Outbound) PostInitialize(router adapter.Router, provider adapter.RouteR
 		o.config.Minecraft.MotdFavicon = defaultMOTD
 	}
 	o.config.Minecraft.MotdDescription = strings.NewReplacer(
-		"{INFO}", "ZBProxy "+version.Version,
+		"{INFO}", "Minecraft-Server-Proxy "+version.Version,
 		"{NAME}", o.config.Name,
 		"{HOST}", o.config.TargetAddress,
 		"{PORT}", strconv.Itoa(int(o.config.TargetPort)),
@@ -113,7 +113,7 @@ func (o *Outbound) PostInitialize(router adapter.Router, provider adapter.RouteR
 			var u [16]byte
 			var dst [36]byte
 			for i, sample := range samples {
-				// generate random UUID with ZBProxy signature
+				// generate random UUID with Minecraft-Server-Proxy signature
 				fastrand.Read(u[:])
 				u[0] = byte(i)
 				u[1] = '$'
